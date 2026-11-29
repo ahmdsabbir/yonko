@@ -27,6 +27,8 @@ DISTRO_LABELS=("Ubuntu" "Arch Linux" "Fedora")
 DRY_RUN=0
 DISTRO=""
 STOW_PACKAGES=()
+OMZ_DIR="$HOME/.oh-my-zsh"
+ZSH_SKIPPED=0
 
 log()  { printf '\033[1;34m::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
@@ -283,6 +285,20 @@ link_dotfiles() {
         done
     fi
 
+    # The prompt theme lives inside oh-my-zsh's folder. Linking it first would
+    # create ~/.oh-my-zsh, and the oh-my-zsh installer refuses to run when that
+    # folder exists. So skip it until oh-my-zsh is installed.
+    if [[ " ${STOW_PACKAGES[*]} " == *" zsh "* && ! -f "$OMZ_DIR/oh-my-zsh.sh" ]]; then
+        log "Not linking zsh yet: oh-my-zsh isn't installed (steps at the end)."
+        local kept=() p
+        for p in "${STOW_PACKAGES[@]}"; do
+            [[ "$p" == zsh ]] || kept+=("$p")
+        done
+        STOW_PACKAGES=("${kept[@]}")
+        ZSH_SKIPPED=1
+        (( ${#STOW_PACKAGES[@]} )) || return 0
+    fi
+
     prune_stale_links
 
     local pkg
@@ -325,10 +341,40 @@ reload_hyprland() {
         || warn "Reload reported errors (see above). Fix them, then run: hypr-reload"
 }
 
+# ---------------------------------------------------------------------------
+# Prompt theme
+# ---------------------------------------------------------------------------
+
+# ~/.zshrc isn't managed here, so the prompt theme isn't switched on for you.
+# If it isn't in use yet, list what's left to do. Only suggests; never edits.
+suggest_prompt() {
+    local theme="yonko-zsh" zshrc="${ZDOTDIR:-$HOME}/.zshrc" steps=() i
+    (( ZSH_SKIPPED )) || [[ " ${STOW_PACKAGES[*]} " == *" zsh "* ]] || return 0
+    if [[ -f "$zshrc" ]] && grep -qE "^[[:space:]]*ZSH_THEME=[\"']?$theme[\"']?[[:space:]]*(#.*)?$" "$zshrc"; then
+        return 0
+    fi
+
+    command -v zsh >/dev/null \
+        || steps+=("Install zsh and make it your shell: chsh -s \"\$(command -v zsh)\"")
+    if (( ZSH_SKIPPED )); then
+        steps+=("Install oh-my-zsh: https://ohmyz.sh")
+        steps+=("Link the theme: ./install.sh --distro none zsh")
+    fi
+    steps+=("In ${zshrc/#$HOME/\~}, set: ZSH_THEME=\"$theme\"")
+    steps+=("Open a new terminal")
+
+    echo
+    log "Optional: use the $theme prompt theme:"
+    for i in "${!steps[@]}"; do
+        printf '   %d. %s\n' $((i + 1)) "${steps[$i]}"
+    done
+}
+
 (( DRY_RUN )) && log "Dry run: nothing will be changed."
 choose_distro
 install_packages
 link_dotfiles
 generate_theme
 (( DRY_RUN )) || reload_hyprland
+suggest_prompt
 log "Done."

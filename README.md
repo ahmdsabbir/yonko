@@ -23,7 +23,7 @@ theme that switch everything at once.
 | Lock / idle     | hyprlock / hypridle                    |
 | Screenshots     | grim + slurp, swappy (annotate), hyprpicker, tesseract (OCR) |
 | Clipboard       | cliphist + wl-clipboard                |
-| Shell prompt    | zsh + oh-my-zsh, custom `yonko` theme  |
+| Shell prompt    | zsh + oh-my-zsh, custom `yonko-zsh` theme |
 | File manager    | Nautilus                               |
 | Themes          | `hypr-theme` (light / dark)            |
 
@@ -120,6 +120,9 @@ To add a distro: create `packages.<id>.txt` and an `install_packages_<id>`
 function in `install.sh` (and the matching removal in `uninstall.sh`).
 
 The zsh prompt also needs zsh and oh-my-zsh, which `install.sh` doesn't install.
+The `zsh` package is only linked once oh-my-zsh is installed (linking it first
+would create `~/.oh-my-zsh` and block the oh-my-zsh installer). If the prompt
+isn't in use yet, `install.sh` ends by listing the steps to set it up.
 
 ### Re-linking
 
@@ -316,27 +319,45 @@ To add a theme: copy `light.colors` / `light.lua` to `<name>.*`, edit, then
 
 ## Shell prompt
 
-`zsh/.oh-my-zsh/custom/themes/yonko.zsh-theme`, selected by `ZSH_THEME="yonko"`
-in `~/.zshrc` (`.zshrc` itself isn't managed here). Minimal and adaptive: one
-line normally, two inside a git repo so branch info never crowds what you type.
+`zsh/.oh-my-zsh/custom/themes/yonko-zsh.zsh-theme`, selected by `ZSH_THEME="yonko-zsh"`
+in `~/.zshrc` (`.zshrc` itself isn't managed here). Two lines framed by a thin
+connector: info on top, what you type below.
 
 ```
-~ ❯
-~/Downloads ❯
+╭─  Downloads
+╰─❯
 
-yonko on ⎇ main ⇡1 !1 ?1
-❯
+╭─  yonko/hypr   main ✚6 ●3 ?1 ⇡1
+╰─❯
 
-yonko/hypr on ⎇ main !1
-✗ 1 ❯                                         took 12s
+╭─  yonko   main ●1
+╰─✗ 1 ❯                     took 3.2s   user@host
+
+yonko ❯ git push            <- past prompts shrink to this
 ```
 
-Uses only the terminal's 16 theme colors, so it follows the theme: bold folder,
-green branch and success arrow, faint details, red for a failed command or
-conflicts, yellow while rebasing or merging. Git: `⇡`/`⇣` ahead/behind, `+`
-staged, `!` modified, `?` untracked, `=` conflicts, `≡` stashes. Also when
-relevant: `via 󰌠 venv`, background jobs `✦1`, `user@host` over SSH, `root`,
-and `took Ns` for commands over 2 s.
+Icons come from the Nerd Font; colors are the terminal's 16 theme colors, so it
+follows the theme: blue folder (a home icon replaces `~`), magenta branch, green arrow on success, red on
+failure, faint frame and details. Git: `✚` staged, `●` modified, `?` untracked,
+`✖` conflicts, `⇡`/`⇣` ahead/behind, `≡` stashes, `local` for a branch that was
+never pushed, yellow while rebasing or merging. Also when relevant: the Python
+virtualenv, background jobs `✦1`, `root`, and `took` for commands over 2 s.
+On the right of the input line: `user@host` (yellow with an SSH icon over SSH,
+red as root).
+
+- **Never slow:** `git status` runs in the background, so the prompt appears at
+  once even in big repos and the counts fill in a moment later.
+- **Transient:** once you press Enter, the prompt shrinks to `folder ❯ command`,
+  keeping scrollback compact.
+- **Readable failures:** a killed command shows its signal (`✗ INT` after
+  Ctrl+C) instead of a number like 130.
+
+Settings, in `~/.zshrc` before oh-my-zsh is sourced:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `YONKO_ZSH_TRANSIENT` | `1` | `0` keeps past prompts in full |
+| `YONKO_ZSH_TOOK` | `2` | seconds a command must run before `took` shows |
 
 ## Repository layout
 
