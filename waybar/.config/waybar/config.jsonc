@@ -10,7 +10,7 @@
 
     "modules-left": ["hyprland/workspaces", "tray"],
     "modules-center": ["clock"],
-    "modules-right": ["privacy", "group/resources", "mpris", "pulseaudio", "pulseaudio#mic", "network", "custom/internet", "battery", "custom/clipboard", "custom/notifications", "custom/power"],
+    "modules-right": ["privacy", "mpris", "pulseaudio", "pulseaudio#mic", "network", "custom/internet", "battery", "custom/clipboard", "group/resources", "custom/notifications", "custom/power"],
 
     // Workspaces as plain pills, shaded by state (see style.css):
     // active = dark and wider, has apps = grey, empty = faint.
