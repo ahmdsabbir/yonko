@@ -11,9 +11,10 @@
 #
 #   yonko ❯ git push                             past prompts shrink (transient)
 #
-# Icons come from a Nerd Font; colors are the terminal's 16 theme colors, so
-# it follows the kitty theme: blue folder, magenta branch, green arrow on
-# success, red on failure, faint frame and details.
+# Icons come from a Nerd Font. Colors default to the terminal's 16 theme
+# colors (blue folder, magenta branch, green/red arrow, faint frame); the
+# yonko dotfiles swap in their monochrome palette, and you can override any
+# part with YONKO_ZSH_COLORS (see "Colors" below).
 #
 # Git: ✚ staged  ● modified  ? untracked  ✖ conflicts  ⇡ ahead  ⇣ behind
 #      ≡ stashes  local = branch never pushed; yellow while rebasing/merging.
@@ -27,6 +28,7 @@
 # Settings (in ~/.zshrc, before oh-my-zsh is sourced):
 #   YONKO_ZSH_TRANSIENT=0   keep past prompts in full
 #   YONKO_ZSH_TOOK=5        seconds a command must run before "took" shows (2)
+#   YONKO_ZSH_COLORS=(folder blue branch '#b48ead')   recolor parts (see below)
 
 setopt prompt_subst
 zmodload zsh/datetime 2>/dev/null   # $EPOCHREALTIME for command timing
@@ -40,6 +42,40 @@ VIRTUAL_ENV_DISABLE_PROMPT=1        # the prompt shows the venv itself
 typeset -g  _yonko_git_top="" _yonko_gitdir="" _yonko_branch="" _yonko_op=""
 typeset -g  _yonko_status="" _yonko_status_top="" _yonko_took="" _yonko_cmd_start=""
 typeset -gi _yonko_stashes=0 _yonko_exit=0 _yonko_fd=0 _yonko_first_prompt=1
+
+# --- Colors --------------------------------------------------------------------
+# Each part of the prompt has a color role. Defaults are the terminal's 16
+# colors, so the prompt follows any terminal theme. Override them with:
+#   1. ~/.config/yonko-zsh/colors.zsh, which sets _yonko_theme_colors. The yonko
+#      dotfiles' `hypr-theme` writes it to match the desktop theme; open shells
+#      pick up a change at their next prompt.
+#   2. YONKO_ZSH_COLORS in ~/.zshrc, e.g. YONKO_ZSH_COLORS=(folder blue err 1).
+# Values: color names, 0-255, or '#rrggbb' (needs a truecolor terminal).
+
+typeset -gA _yonko_c _yonko_theme_colors
+typeset -g  _yonko_colors_file=${XDG_CONFIG_HOME:-$HOME/.config}/yonko-zsh/colors.zsh
+typeset -g  _yonko_colors_stamp="unset"
+zmodload -F zsh/stat b:zstat 2>/dev/null
+
+_yonko_load_colors() {
+    local stamp="" ; local -a mt
+    if [[ -r $_yonko_colors_file ]] && zstat -A mt +mtime -- $_yonko_colors_file 2>/dev/null; then
+        stamp=${mt[1]}
+    fi
+    [[ $stamp == $_yonko_colors_stamp ]] && return   # unchanged since last prompt
+    _yonko_colors_stamp=$stamp
+
+    _yonko_theme_colors=()
+    [[ -n $stamp ]] && source $_yonko_colors_file
+    _yonko_c=(
+        frame 8   folder blue   branch magenta   faint 8
+        staged green   modified yellow   untracked 8   conflict red
+        sync cyan   op yellow   venv yellow   ssh yellow   root red
+        ok green   err red
+        ${(kv)_yonko_theme_colors}
+        ${(kv)YONKO_ZSH_COLORS}
+    )
+}
 
 # Nerd Font icons: folder, branch, Python, SSH, home, user.
 typeset -g _yonko_i_folder=$'\uf07c' _yonko_i_branch=$'\ue0a0'
@@ -130,21 +166,21 @@ _yonko_async_done() {
 zle -N _yonko_async_done
 
 _yonko_git_segment() {
-    REPLY="%F{magenta}${_yonko_i_branch} %B${_yonko_branch//\%/%%}%b%f"
+    REPLY="%F{${_yonko_c[branch]}}${_yonko_i_branch} %B${_yonko_branch//\%/%%}%b%f"
 
     local st=""
     if [[ -n $_yonko_status ]]; then
         local -a c=( ${=_yonko_status} )   # ahead behind staged modified untracked conflicts upstream
-        (( c[3] )) && st+=" %F{green}✚${c[3]}%f"
-        (( c[4] )) && st+=" %F{yellow}●${c[4]}%f"
-        (( c[5] )) && st+=" %F{8}?${c[5]}%f"
-        (( c[6] )) && st+=" %F{red}✖${c[6]}%f"
-        (( c[1] )) && st+=" %F{cyan}⇡${c[1]}%f"
-        (( c[2] )) && st+=" %F{cyan}⇣${c[2]}%f"
-        (( ! c[7] )) && [[ $_yonko_branch != @* ]] && st+=" %F{8}local%f"
+        (( c[3] )) && st+=" %F{${_yonko_c[staged]}}✚${c[3]}%f"
+        (( c[4] )) && st+=" %F{${_yonko_c[modified]}}●${c[4]}%f"
+        (( c[5] )) && st+=" %F{${_yonko_c[untracked]}}?${c[5]}%f"
+        (( c[6] )) && st+=" %F{${_yonko_c[conflict]}}✖${c[6]}%f"
+        (( c[1] )) && st+=" %F{${_yonko_c[sync]}}⇡${c[1]}%f"
+        (( c[2] )) && st+=" %F{${_yonko_c[sync]}}⇣${c[2]}%f"
+        (( ! c[7] )) && [[ $_yonko_branch != @* ]] && st+=" %F{${_yonko_c[faint]}}local%f"
     fi
-    (( _yonko_stashes )) && st+=" %F{8}≡${_yonko_stashes}%f"
-    [[ -n $_yonko_op ]]  && st+=" %F{yellow}${_yonko_op}%f"
+    (( _yonko_stashes )) && st+=" %F{${_yonko_c[faint]}}≡${_yonko_stashes}%f"
+    [[ -n $_yonko_op ]]  && st+=" %F{${_yonko_c[op]}}${_yonko_op}%f"
     REPLY+=$st
 }
 
@@ -155,16 +191,16 @@ _yonko_git_segment() {
 _yonko_folder() {
     if [[ -n $_yonko_git_top ]]; then
         local rel=${PWD#$_yonko_git_top}
-        REPLY="%F{blue}${_yonko_i_folder} %B${${_yonko_git_top:t}//\%/%%}${rel//\%/%%}%b%f"
+        REPLY="%F{${_yonko_c[folder]}}${_yonko_i_folder} %B${${_yonko_git_top:t}//\%/%%}${rel//\%/%%}%b%f"
     elif [[ $PWD == $HOME ]]; then
-        REPLY="%F{blue}${_yonko_i_home}%f"
+        REPLY="%F{${_yonko_c[folder]}}${_yonko_i_home}%f"
     elif [[ $PWD == $HOME/* ]]; then
         local -a parts=( ${(s:/:)${PWD#$HOME/}} )
         local rel=${(j:/:)parts}
         (( ${#parts} > 3 )) && rel="…/${(j:/:)parts[-3,-1]}"
-        REPLY="%F{blue}${_yonko_i_home} %B${rel//\%/%%}%b%f"
+        REPLY="%F{${_yonko_c[folder]}}${_yonko_i_home} %B${rel//\%/%%}%b%f"
     else
-        REPLY="%F{blue}${_yonko_i_folder} %B%(4/|…/%3/|%/)%b%f"
+        REPLY="%F{${_yonko_c[folder]}}${_yonko_i_folder} %B%(4/|…/%3/|%/)%b%f"
     fi
 }
 
@@ -190,8 +226,8 @@ _yonko_render() {
     local REPLY info="" input=""
 
     # Info line: ╭─ [root] [ssh] folder [branch status] [venv]
-    info="%F{8}╭─%f "
-    info+="%(!.%B%F{red}root%f%b  .)"
+    info="%F{${_yonko_c[frame]}}╭─%f "
+    info+="%(!.%B%F{${_yonko_c[root]}}root%f%b  .)"
     _yonko_folder; info+=$REPLY
     if [[ -n $_yonko_git_top ]]; then
         _yonko_git_segment; info+="  $REPLY"
@@ -200,34 +236,35 @@ _yonko_render() {
         # ".venv" / "venv" say nothing: show the project folder instead.
         local venv=${VIRTUAL_ENV:t}
         [[ $venv == (.venv|venv|env|.env) ]] && venv=${VIRTUAL_ENV:h:t}
-        info+="  %F{yellow}${_yonko_i_python} ${venv//\%/%%}%f"
+        info+="  %F{${_yonko_c[venv]}}${_yonko_i_python} ${venv//\%/%%}%f"
     fi
 
     # Input line: ╰─[✦jobs] [✗ code|signal] ❯   (green on success, red on failure)
-    input="%F{8}╰─%f"
-    input+="%(1j.%F{8}✦%j%f .)"
+    input="%F{${_yonko_c[frame]}}╰─%f"
+    input+="%(1j.%F{${_yonko_c[faint]}}✦%j%f .)"
     if (( _yonko_exit )); then
         local why=$_yonko_exit
         # 128+N = killed by signal N; $signals[N+1] is its name (INT, TERM, ...).
         (( _yonko_exit > 128 && _yonko_exit - 127 <= ${#signals} )) && why=${signals[_yonko_exit - 127]}
-        input+="%F{red}✗ ${why} ❯%f "
+        input+="%F{${_yonko_c[err]}}✗ ${why} ❯%f "
     else
-        input+="%F{green}❯%f "
+        input+="%F{${_yonko_c[ok]}}❯%f "
     fi
 
     PROMPT="${info}"$'\n'"${input}"
 
     # Right side: [took …]  user@host. Over SSH the SSH icon, in yellow, so a
     # remote shell stands out; root in red.
-    local who="%F{8}${_yonko_i_user} %n@%m%f"
-    [[ -n $SSH_CONNECTION ]] && who="%F{yellow}${_yonko_i_ssh} %n@%m%f"
-    who="%(!.%F{red}${_yonko_i_user} %n@%m%f.${who})"
+    local who="%F{${_yonko_c[faint]}}${_yonko_i_user} %n@%m%f"
+    [[ -n $SSH_CONNECTION ]] && who="%F{${_yonko_c[ssh]}}${_yonko_i_ssh} %n@%m%f"
+    who="%(!.%F{${_yonko_c[root]}}${_yonko_i_user} %n@%m%f.${who})"
     RPROMPT=$who
-    [[ -n $_yonko_took ]] && RPROMPT="%F{8}took ${_yonko_took}%f  ${RPROMPT}"
+    [[ -n $_yonko_took ]] && RPROMPT="%F{${_yonko_c[faint]}}took ${_yonko_took}%f  ${RPROMPT}"
 }
 
 _yonko_precmd() {
     _yonko_exit=$?
+    _yonko_load_colors
     _yonko_duration
     _yonko_async_stop
     _yonko_git_repo
@@ -250,11 +287,11 @@ _yonko_preexec() {
 # "folder ❯" so scrollback stays readable.
 _yonko_transient() {
     (( YONKO_ZSH_TRANSIENT )) || return 0
-    local arrow="%F{green}❯%f"
-    (( _yonko_exit )) && arrow="%F{red}❯%f"
+    local arrow="%F{${_yonko_c[ok]}}❯%f"
+    (( _yonko_exit )) && arrow="%F{${_yonko_c[err]}}❯%f"
     local here=${PWD:t}
     [[ $PWD == $HOME ]] && here=$_yonko_i_home
-    PROMPT="%F{8}${here//\%/%%}%f ${arrow} "
+    PROMPT="%F{${_yonko_c[faint]}}${here//\%/%%}%f ${arrow} "
     RPROMPT=""
     zle reset-prompt
 }

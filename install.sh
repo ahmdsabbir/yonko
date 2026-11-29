@@ -361,6 +361,7 @@ suggest_prompt() {
         steps+=("Link the theme: ./install.sh --distro none zsh")
     fi
     steps+=("In ${zshrc/#$HOME/\~}, set: ZSH_THEME=\"$theme\"")
+    steps+=("Match the desktop theme's colors: hypr-theme apply")
     steps+=("Open a new terminal")
 
     echo

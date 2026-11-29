@@ -306,13 +306,14 @@ configs include:
 | hyprlock | `~/.config/hypr/hyprlock-theme.conf` | `hyprlock.conf` |
 | mako | `~/.config/mako/theme` | `config` (last line) |
 | GTK 4 | `~/.config/gtk-4.0/gtk.css` | GTK (both themes, chosen by color scheme) |
+| yonko-zsh | `~/.config/yonko-zsh/colors.zsh` | the prompt theme (only while `~/.zshrc` uses it) |
 
 Switching saves the choice in `~/.local/state/yonko/theme`, sets the
 GTK color scheme (GTK apps, browsers and Electron apps that follow the system
 switch too; the GNOME session shares this setting), and reloads Hyprland,
 Waybar, kitty and mako live. rofi and hyprlock pick it up next time they open;
-the zsh prompt follows kitty. Rendering is all-or-nothing: a bad template
-changes nothing. GTK 3 apps use stock Adwaita (light or dark).
+open zsh prompts switch at their next prompt. Rendering is all-or-nothing: a
+bad template changes nothing. GTK 3 apps use stock Adwaita (light or dark).
 
 To add a theme: copy `light.colors` / `light.lua` to `<name>.*`, edit, then
 `hypr-theme <name>`.
@@ -336,9 +337,12 @@ connector: info on top, what you type below.
 yonko ❯ git push            <- past prompts shrink to this
 ```
 
-Icons come from the Nerd Font; colors are the terminal's 16 theme colors, so it
-follows the theme: blue folder (a home icon replaces `~`), magenta branch, green arrow on success, red on
-failure, faint frame and details. Git: `✚` staged, `●` modified, `?` untracked,
+Icons come from the Nerd Font (a home icon replaces `~`). Colors follow the
+desktop theme in monochrome: greys for the frame, folder and branch, and the
+palette's status colors only for changes and errors. `hypr-theme` writes them
+to `~/.config/yonko-zsh/colors.zsh` (from `themes/templates/yonko-zsh.zsh`),
+only while `~/.zshrc` uses the theme; open shells switch at their next prompt.
+Without that file (e.g. another machine), it uses the terminal's 16 colors. Git: `✚` staged, `●` modified, `?` untracked,
 `✖` conflicts, `⇡`/`⇣` ahead/behind, `≡` stashes, `local` for a branch that was
 never pushed, yellow while rebasing or merging. Also when relevant: the Python
 virtualenv, background jobs `✦1`, `root`, and `took` for commands over 2 s.
@@ -358,6 +362,7 @@ Settings, in `~/.zshrc` before oh-my-zsh is sourced:
 | --- | --- | --- |
 | `YONKO_ZSH_TRANSIENT` | `1` | `0` keeps past prompts in full |
 | `YONKO_ZSH_TOOK` | `2` | seconds a command must run before `took` shows |
+| `YONKO_ZSH_COLORS` | | recolor parts, e.g. `(folder blue err '#ff5555')`; roles: `frame folder branch faint ok err ssh root staged modified untracked conflict sync op venv` |
 
 ## Repository layout
 
