@@ -102,3 +102,16 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
+
+-- Picture-in-picture video (Chrome/Firefox): floating, on every workspace,
+-- bottom-right corner. Resize with SUPER + right-drag; aspect ratio is kept.
+hl.window_rule({
+    name  = "picture-in-picture",
+    match = { title = "^([Pp]icture[ -][Ii]n[ -][Pp]icture)$" },
+
+    float             = true,
+    pin               = true,
+    keep_aspect_ratio = true,
+    size              = "480 270",
+    move              = "monitor_w-496 monitor_h-286",
+})
