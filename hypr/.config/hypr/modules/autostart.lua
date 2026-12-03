@@ -10,6 +10,10 @@ hl.on("hyprland.start", function ()
 
     hl.exec_cmd("waybar")
 
+    -- Wallpaper (hyprpaper), if chosen at install; SUPER+W switches it.
+    -- Does nothing otherwise: the background stays the theme color.
+    hl.exec_cmd("$HOME/.local/bin/hypr-wallpaper restore")
+
     -- Password prompts for apps (mounting drives, admin actions). Does nothing
     -- if hyprpolkitagent isn't installed.
     hl.exec_cmd("systemctl --user start hyprpolkitagent")

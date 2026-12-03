@@ -39,6 +39,9 @@ rofi
 rofimoji
 qalc
 
+# Bluetooth stack (bluetui, the Bluetooth manager, is downloaded by install.sh)
+bluez
+
 # File search (SUPER+F)
 fd-find
 

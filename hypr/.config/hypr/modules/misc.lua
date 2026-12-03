@@ -4,8 +4,8 @@ local theme = require("modules.theme")
 
 hl.config({
     misc = {
-        -- Plain theme-colored background instead of the default wallpaper/logo:
-        -- nothing extra to render, and no wallpaper daemon needed.
+        -- Plain theme-colored background instead of the default wallpaper/logo.
+        -- With hyprpaper (install.sh --wallpaper yes) the image covers it.
         force_default_wallpaper  = 0,
         disable_hyprland_logo    = true,
         disable_splash_rendering = true,

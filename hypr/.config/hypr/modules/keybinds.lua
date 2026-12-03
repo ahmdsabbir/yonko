@@ -107,6 +107,7 @@ bind(mainMod .. " + Escape",    run(bin .. "hypr-power menu"),    "System: Power
 bind(mainMod .. " + M",         run("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"),
                                                                   "System: Exit Hyprland")
 bind(mainMod .. " + SHIFT + T", run(bin .. "hypr-theme toggle"),  "System: Switch light / dark theme")
+bind(mainMod .. " + W",         run(bin .. "hypr-wallpaper next"), "System: Next wallpaper (~/Pictures/Wallpapers)")
 bind(mainMod .. " + SHIFT + R", run(bin .. "hypr-reload"),        "System: Reload all configs")
 
 -- --- Media keys (work on the lock screen too) -------------------------------------

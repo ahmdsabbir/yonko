@@ -348,7 +348,8 @@ finish_log() {
     if (( PACKAGES_REMOVED )); then
         # Fully reverted: nothing left to track (incl. remembered choices).
         rm "$STATE_LOG"
-        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor"
+        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/hyprpaper" \
+            "$STATE_DIR/wallpaper-current" "$STATE_DIR/hyprpaper.conf"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still remove them.

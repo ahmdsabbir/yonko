@@ -79,6 +79,7 @@ terminal).
 | SUPER + Escape | power menu (lock, log out, restart, shut down) |
 | SUPER + M | exit Hyprland |
 | SUPER + SHIFT + T | switch light / dark theme |
+| SUPER + W | next wallpaper from `~/Pictures/Wallpapers` (if hyprpaper was chosen at install) |
 | SUPER + SHIFT + R | reload all configs |
 | Media keys | volume, mic mute, brightness, play / pause / next / previous |
 
@@ -99,9 +100,14 @@ cd ~/yonko
    remembered): GNOME Text Editor, Neovim in a kitty window, or keep the
    current one. It installs the editor and makes it the default. Then, the
    same way, which system monitor the Waybar CPU / RAM click opens: btop
-   (graphs, follows the theme) or htop.
+   (graphs, follows the theme) or htop. Last, whether to manage wallpapers
+   with hyprpaper: yes installs it and creates `~/Pictures/Wallpapers` (put
+   images there; SUPER+W switches to the next one), no keeps the plain theme
+   color.
 3. Downloads the Nerd Font (FantasqueSansM, for icons) into
-   `~/.local/share/fonts` if it isn't installed.
+   `~/.local/share/fonts` if it isn't installed, and bluetui (Bluetooth
+   manager, run `bluetui`) into `~/.local/bin`, and removes blueman, which
+   it replaces.
 4. Removes leftover links to files that were deleted from the repo.
 5. Moves any existing file that would block a link to `<file>.bak.<timestamp>`.
 6. Symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
@@ -118,6 +124,7 @@ It is safe to re-run, and records every change in
 | `--distro NAME` | `ubuntu`, `arch`, `fedora`, `none` or `auto` (detected); skips the menu |
 | `--editor NAME` | `gnome`, `nvim` or `keep`: text editor; skips the question (and changes the remembered answer) |
 | `--monitor NAME` | `btop` or `htop`: system monitor; skips the question (and changes the remembered answer) |
+| `--wallpaper yes\|no` | wallpapers with hyprpaper, or the plain theme color; skips the question (and changes the remembered answer) |
 | `--no-packages` | same as `--distro none`: only link dotfiles          |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install packages and symlink these dotfiles into $HOME with GNU Stow.
 #
-# Usage: ./install.sh [--dry-run] [--distro NAME] [--editor NAME] [--no-packages] [package ...]
+# Usage: ./install.sh [--dry-run] [--distro NAME] [--editor NAME] [--monitor NAME]
+#                     [--wallpaper yes|no] [--no-packages] [package ...]
 #
 #   --dry-run       Show what would happen, change nothing.
 #   --distro NAME   ubuntu | arch | fedora | none | auto (detected, else none).
@@ -9,6 +10,9 @@
 #   --editor NAME   gnome | nvim | keep: default app for text files. Asked on
 #                   the first install, then remembered.
 #   --monitor NAME  btop | htop: system monitor (Waybar CPU/RAM click). Asked
+#                   on the first install, then remembered.
+#   --wallpaper yes|no  Wallpapers with hyprpaper (SUPER+W: next image from
+#                   ~/Pictures/Wallpapers), or the plain theme color. Asked
 #                   on the first install, then remembered.
 #   --no-packages   Same as --distro none: only link dotfiles.
 #   package ...     Stow only these packages (default: every top-level folder).
@@ -35,6 +39,9 @@ EDITOR_CHOICE=""
 EDITOR_FILE="$STATE_DIR/editor"   # the remembered --editor answer
 MONITOR_CHOICE=""
 MONITOR_FILE="$STATE_DIR/monitor" # the remembered --monitor answer (read by hypr-monitor, hypr-theme)
+WALLPAPER_CHOICE=""
+WALLPAPER_FILE="$STATE_DIR/hyprpaper" # the remembered --wallpaper answer (read by hypr-wallpaper)
+WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
 EXTRA_PACKAGES=()                 # installed along with packages.<distro>.txt
 STOW_PACKAGES=()
 OMZ_DIR="$HOME/.oh-my-zsh"
@@ -44,6 +51,11 @@ ZSH_SKIPPED=0
 # downloaded (pinned release) unless fontconfig already knows the font.
 NERD_FONT="FantasqueSansM Nerd Font"
 NERD_FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/FantasqueSansMono.tar.xz"
+
+# Bluetooth manager (TUI). Not packaged by Ubuntu, so the pinned release
+# binary is downloaded into ~/.local/bin unless bluetui is already installed.
+BLUETUI_VERSION="v0.8.3"
+BLUETUI_URL="https://github.com/pythops/bluetui/releases/download/$BLUETUI_VERSION/bluetui-%s-linux-musl"
 
 log()  { printf '\033[1;34m::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
@@ -76,7 +88,7 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -87,6 +99,8 @@ while (( $# )); do
         --editor=*)    EDITOR_CHOICE="${1#*=}" ;;
         --monitor)     [[ $# -ge 2 ]] || die "--monitor needs a value"; MONITOR_CHOICE="$2"; shift ;;
         --monitor=*)   MONITOR_CHOICE="${1#*=}" ;;
+        --wallpaper)   [[ $# -ge 2 ]] || die "--wallpaper needs a value"; WALLPAPER_CHOICE="$2"; shift ;;
+        --wallpaper=*) WALLPAPER_CHOICE="${1#*=}" ;;
         --no-packages) DISTRO="none" ;;
         -h|--help)     usage; exit 0 ;;
         -*)            die "Unknown option: $1 (see --help)" ;;
@@ -317,6 +331,65 @@ choose_monitor() {
 }
 
 # ---------------------------------------------------------------------------
+# Wallpaper (hyprpaper, SUPER+W)
+# ---------------------------------------------------------------------------
+
+choose_wallpaper() {
+    local saved="" choice
+    [[ -r "$WALLPAPER_FILE" ]] && saved="$(<"$WALLPAPER_FILE")"
+
+    if [[ -z "$WALLPAPER_CHOICE" && -n "$saved" ]]; then
+        WALLPAPER_CHOICE="$saved"
+    elif [[ -z "$WALLPAPER_CHOICE" && ! -t 0 ]]; then
+        return 0   # no terminal to ask: no wallpaper, plain theme color
+    elif [[ -z "$WALLPAPER_CHOICE" ]]; then
+        echo "Manage wallpapers with hyprpaper?"
+        echo "  Images go in ~/Pictures/Wallpapers; SUPER+W switches to the next one."
+        echo "  No: the desktop stays the plain theme color."
+        while :; do
+            read -r -p "Install hyprpaper? [Y/n]: " choice
+            case "${choice:-y}" in
+                [Yy]|[Yy][Ee][Ss]) WALLPAPER_CHOICE=yes; break ;;
+                [Nn]|[Nn][Oo])     WALLPAPER_CHOICE=no;  break ;;
+                *) echo "Enter y or n." ;;
+            esac
+        done
+        echo
+    fi
+
+    case "$WALLPAPER_CHOICE" in
+        yes|no) ;;
+        *) die "Unknown --wallpaper value: $WALLPAPER_CHOICE (choose: yes no)" ;;
+    esac
+    if [[ "$WALLPAPER_CHOICE" != "$saved" ]] && (( !DRY_RUN )); then
+        mkdir -p "$STATE_DIR"
+        printf '%s\n' "$WALLPAPER_CHOICE" > "$WALLPAPER_FILE"
+    fi
+    [[ "$WALLPAPER_CHOICE" == yes ]] && EXTRA_PACKAGES+=(hyprpaper)   # same name on Ubuntu and Fedora
+    return 0
+}
+
+# The folder SUPER+W cycles through. Created (and recorded) if missing.
+setup_wallpaper() {
+    [[ "$WALLPAPER_CHOICE" == yes ]] || return 0
+    local d made=()
+    for d in "$WALLPAPER_DIR" "${WALLPAPER_DIR%/*}"; do
+        [[ -d "$d" ]] || made=("$d" "${made[@]}")
+    done
+    for d in "${made[@]}"; do
+        run mkdir -p "$d"
+        record mkdir "$d"
+    done
+    if [[ -z "$(find "$WALLPAPER_DIR" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | head -n1)" ]]; then
+        log "Put wallpapers (jpg, png, webp) in ${WALLPAPER_DIR/#$HOME/\~}, then press SUPER+W."
+    fi
+    # Already in Hyprland: show it now instead of at the next login.
+    if (( !DRY_RUN )) && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprpaper >/dev/null; then
+        "$REPO/bin/.local/bin/hypr-wallpaper" restore || true
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # Packages
 # ---------------------------------------------------------------------------
 
@@ -462,6 +535,61 @@ install_fonts() {
         (( existed )) || rm -rf "$dir"
     fi
     rm -rf "$tmp"
+}
+
+# ---------------------------------------------------------------------------
+# Bluetooth manager (bluetui)
+# ---------------------------------------------------------------------------
+
+install_bluetui() {
+    [[ "$DISTRO" == none ]] && return 0
+    command -v bluetui >/dev/null && return 0
+    local arch bin_dir="$HOME/.local/bin" target tmp
+    case "$(uname -m)" in
+        x86_64)        arch=x86_64 ;;
+        aarch64|arm64) arch=aarch64 ;;
+        *) warn "No bluetui download for $(uname -m): install bluetui yourself."; return 0 ;;
+    esac
+    command -v curl >/dev/null || { warn "Can't download bluetui (curl is missing)."; return 0; }
+    target="$bin_dir/bluetui"
+    if (( DRY_RUN )); then
+        printf '   [dry-run] download bluetui %s into %s\n' "$BLUETUI_VERSION" "$target"
+        return 0
+    fi
+
+    log "Downloading bluetui $BLUETUI_VERSION (Bluetooth manager)"
+    local d made=()
+    for d in "$bin_dir" "${bin_dir%/*}"; do
+        [[ -d "$d" ]] || made=("$d" "${made[@]}")
+    done
+    tmp="$(mktemp)"
+    # shellcheck disable=SC2059
+    if curl -fsSL --retry 2 --connect-timeout 15 -o "$tmp" "$(printf "$BLUETUI_URL" "$arch")" \
+        && mkdir -p "$bin_dir" && install -m 755 "$tmp" "$target"; then
+        for d in "${made[@]}"; do record mkdir "$d"; done
+        record file "$target"
+        log "Installed bluetui into ${target/#$HOME/\~} (run: bluetui)"
+    else
+        warn "Downloading bluetui failed. Re-run ./install.sh later."
+    fi
+    rm -f "$tmp"
+}
+
+# bluetui replaces blueman: remove blueman once bluetui is there, so a single
+# Bluetooth manager remains (no tray applet, no second pairing agent).
+remove_blueman() {
+    [[ "$DISTRO" == none ]] && return 0
+    command -v bluetui >/dev/null || (( DRY_RUN )) || return 0
+    case "$DISTRO" in
+        ubuntu)
+            dpkg-query -W -f='${Status}' blueman 2>/dev/null | grep -q "install ok installed" || return 0
+            log "Removing blueman (replaced by bluetui)"
+            run sudo apt-get remove -y blueman ;;
+        fedora)
+            rpm -q blueman >/dev/null 2>&1 || return 0
+            log "Removing blueman (replaced by bluetui)"
+            run sudo dnf remove -y blueman ;;
+    esac
 }
 
 # ---------------------------------------------------------------------------
@@ -661,11 +789,15 @@ suggest_session() {
 choose_distro
 choose_editor
 choose_monitor
+choose_wallpaper
 install_packages
 install_fonts
+install_bluetui
+remove_blueman
 link_dotfiles
 generate_theme
 set_default_editor
+setup_wallpaper
 (( DRY_RUN )) || reload_hyprland
 suggest_prompt
 suggest_session
