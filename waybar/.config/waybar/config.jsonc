@@ -1,23 +1,24 @@
-// Waybar: minimal pill bar. Event-driven modules only, no polling scripts.
+// Waybar: minimal text-only bar. Event-driven modules only, no polling scripts.
 // Docs: https://github.com/Alexays/Waybar/wiki
 {
     "layer": "top",
     "position": "top",
     // Edge-to-edge bar with its own background and a bottom line
-    // (style.css); 34 = 26px pills + 4px above and below.
+    // (style.css); 34px tall.
     "height": 34,
     "spacing": 6,
 
     "modules-left": ["hyprland/workspaces", "tray"],
     "modules-center": ["clock"],
-    "modules-right": ["privacy", "mpris", "pulseaudio", "pulseaudio#mic", "custom/brightness", "network", "custom/internet", "battery", "custom/clipboard", "group/resources", "custom/notifications", "custom/power"],
+    "modules-right": ["privacy", "mpris", "group/audio", "group/net", "battery", "custom/clipboard", "group/resources", "group/session"],
 
-    // Workspaces as plain pills, shaded by state (see style.css):
-    // active = dark and wider, has apps = grey, empty = faint.
+    // Workspaces as dots (see style.css): filled = has windows, hollow = empty;
+    // the active one is bigger and bright.
     // Which workspaces appear comes from Hyprland's workspace rules
     // (modules/layouts.lua, hosts/<hostname>.lua), per monitor.
     "hyprland/workspaces": {
-        "format": "",
+        "format": "{icon}",
+        "format-icons": { "active": "󰝥", "empty": "󰝦", "default": "󰝥" },
         // Hyprland's Lua config uses hl.dsp.* dispatchers.
         "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
         "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
@@ -27,8 +28,8 @@
     // plays. click: play/pause · right-click: next · middle-click: previous.
     "mpris": {
         // Icon only; hover for the title.
-        "format": "{status_icon}",
-        "format-paused": "{status_icon}",
+        "format": "{status_icon}  <span alpha='25%'>|</span>",
+        "format-paused": "{status_icon}  <span alpha='25%'>|</span>",
         "format-stopped": "",
         "status-icons": { "playing": "󰏤", "paused": "󰐊", "stopped": "󰓛" },
         "tooltip-format": "{player}: {title}\n{artist}\nclick: play/pause · right-click: next · middle-click: previous"
@@ -45,13 +46,30 @@
         ]
     },
 
-    // CPU + RAM share one pill (styled as #resources in style.css).
+    // Related modules are grouped. A faint pipe divider (25% opacity, so it
+    // follows the theme) ends the last module of each group, so a hidden
+    // group takes its dot along. Audio starts with brightness (laptops only)
+    // so the always-shown mic carries the dot.
+    "group/audio": {
+        "orientation": "inherit",
+        "modules": ["custom/brightness", "pulseaudio", "pulseaudio#mic"]
+    },
+    "group/net": {
+        "orientation": "inherit",
+        "modules": ["network", "custom/internet"]
+    },
+    "group/session": {
+        "orientation": "inherit",
+        "modules": ["custom/notifications", "custom/power"]
+    },
+
+    // CPU + RAM side by side as one group (#resources in style.css).
     "group/resources": {
         "orientation": "inherit",
         "modules": ["cpu", "memory"]
     },
 
-    // CPU / RAM: always shown; a value's half of the pill darkens when high.
+    // CPU / RAM: always shown; a value turns bright when high, red when critical.
     // Reading /proc every few seconds costs microseconds; no extra process.
     "cpu": {
         "interval": 5,
@@ -64,16 +82,16 @@
     },
     "memory": {
         "interval": 15,
-        "format": "{percentage}% 󰍛",
-        "format-warning": "{percentage}% 󰍛",
-        "format-critical": "{percentage}% 󰍛",
+        "format": "{percentage}% 󰍛  <span alpha='25%'>|</span>",
+        "format-warning": "{percentage}% 󰍛  <span alpha='25%'>|</span>",
+        "format-critical": "{percentage}% 󰍛  <span alpha='25%'>|</span>",
         "states": { "warning": 80, "critical": 92 },
         "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB · swap {swapUsed:0.1f} GiB · click: htop",
         "on-click": "kitty --class hypr-top -e htop"
     },
 
     // Tray icons from apps (Chrome, Slack, Solaar...), next to the workspace
-    // pills. Hidden when empty.
+    // dots. Hidden when empty.
     "tray": {
         "icon-size": 16,
         "spacing": 8,
@@ -94,7 +112,7 @@
 
     // Microphone: same controls, for the default input.
     "pulseaudio#mic": {
-        "format": "{format_source}",
+        "format": "{format_source}  <span alpha='25%'>|</span>",
         "format-source": "{volume}% 󰍬",
         "format-source-muted": "󰍭",
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
@@ -137,6 +155,7 @@
     "custom/internet": {
         "exec": "$HOME/.local/bin/hypr-internet",
         "return-type": "json",
+        "format": "{}  <span alpha='25%'>|</span>",
         "interval": 30,
         "signal": 8,
         "on-click": "$HOME/.local/bin/hypr-internet --open",
@@ -146,9 +165,9 @@
     // Hidden automatically on machines without a battery.
     "battery": {
         "interval": 60,
-        "format": "{capacity}% {icon}",
-        "format-charging": "{capacity}% 󰂄",
-        "format-plugged": "{capacity}% 󰚥",
+        "format": "{capacity}% {icon}  <span alpha='25%'>|</span>",
+        "format-charging": "{capacity}% 󰂄  <span alpha='25%'>|</span>",
+        "format-plugged": "{capacity}% 󰚥  <span alpha='25%'>|</span>",
         "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󱟢"],
         "states": { "warning": 25, "critical": 10 }
     },
@@ -163,7 +182,7 @@
     // Clipboard history (cliphist): click to open it in rofi.
     // Static icon: nothing runs until you click.
     "custom/clipboard": {
-        "format": "󰅌",
+        "format": "󰅌  <span alpha='25%'>|</span>",
         "tooltip": true,
         "tooltip-format": "Clipboard history · click to open (SUPER+SHIFT+V)\nIn the list: Enter copies · Shift+Delete removes",
         "on-click": "$HOME/.local/bin/hypr-clipboard"

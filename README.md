@@ -211,24 +211,28 @@ sets at login.
 
 ## Waybar
 
-Transparent bar of flat pills, 6 px rounding. Modules react to events or poll
-rarely; no custom scripts run in the background.
+Text only: no pills or boxes, just spaced-out text and icons on a plain bar.
+State shows through color: dim = off or muted, bright = needs a look, red =
+critical. Hovering a clickable module brightens it. Modules react to events or
+poll rarely; no custom scripts run in the background.
 
-**Left:** workspace pills, then the tray.
+**Left:** workspace dots, then the tray.
 
 - Workspaces are assigned automatically, **3 per monitor, numbered left to
   right** (one monitor: 1-3; two: 1-3 | 4-6; three: 1-3 | 4-6 | 7-9). Plugging
   a monitor in or out re-assigns them; each bar shows its own monitor's three.
-- Shading: the active workspace is the wider, strongest pill; workspaces with
-  apps are solid; empty ones are faint.
+- Dots: the active workspace is a big bright dot; workspaces with windows are
+  small filled dots; empty ones are hollow rings.
 - The tray shows app icons (Chrome, Slack, Solaar, ...) and hides when empty.
 
-**Right:**
+**Right:** grouped, with a faint pipe (`|`) between groups:
+media │ brightness, volume, mic │ network, internet │ battery │ clipboard │
+CPU, RAM │ bell, power.
 
-| Pill | Shows | Click | Scroll | Right-click |
+| Module | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
 | Privacy | only while the mic or screen sharing is in use | — | — | — |
-| CPU / RAM | `20% 󰻠  32% 󰍛` in one pill; a value's half darkens above 85% / 80% | htop | — | — |
+| CPU / RAM | `20% 󰻠  32% 󰍛`; a value turns bright above its warning level and red when critical | htop | — | — |
 | Media | `󰏤` / `󰐊` while something plays (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
 | Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer / wiremix) |
