@@ -30,6 +30,11 @@ STOW_PACKAGES=()
 OMZ_DIR="$HOME/.oh-my-zsh"
 ZSH_SKIPPED=0
 
+# Icons in Waybar, rofi, mako and the prompt. No distro packages it, so it is
+# downloaded (pinned release) unless fontconfig already knows the font.
+NERD_FONT="FantasqueSansM Nerd Font"
+NERD_FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/FantasqueSansMono.tar.xz"
+
 log()  { printf '\033[1;34m::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
@@ -44,8 +49,11 @@ run() {
 }
 
 # Record a change for uninstall.sh: one tab-separated line per change.
-#   ppa    <ppa>             apt repository added
-#   apt    <package>         package installed
+#   ppa    <ppa>             apt repository added (Ubuntu)
+#   apt    <package>         package installed (Ubuntu)
+#   copr   <copr>            COPR repository enabled (Fedora)
+#   dnf    <package>         package installed (Fedora)
+#   font   <dir>             font folder downloaded
 #   backup <target> <backup> existing file moved aside
 #   mkdir  <dir>             directory created
 #   link   <stow-package>    package symlinked
@@ -185,15 +193,100 @@ install_packages_ubuntu() {
     done
 }
 
+install_packages_fedora() {
+    # Hyprland isn't in Fedora's own repos; this COPR tracks its releases.
+    local copr="sdegler/hyprland"
+    local copr_file="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:${copr%%/*}:${copr#*/}.repo"
+    command -v dnf >/dev/null || die "dnf not found. Is this really Fedora? Re-run with --distro none to skip packages."
+    command -v rpm >/dev/null || die "rpm not found. Is this really Fedora? Re-run with --distro none to skip packages."
+
+    local wanted=() missing=() pkg
+    read_package_list fedora wanted
+
+    for pkg in "${wanted[@]}"; do
+        rpm -q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+
+    if (( ${#missing[@]} == 0 )); then
+        log "All ${#wanted[@]} packages already installed."
+        return
+    fi
+    log "Missing packages: ${missing[*]}"
+
+    if ! grep -qs '^enabled=1' "$copr_file"; then
+        log "Enabling COPR $copr"
+        # `dnf copr` is a plugin: dnf5-plugins on dnf5 (Fedora 41+), else dnf-plugins-core.
+        if ! dnf copr --help >/dev/null 2>&1; then
+            local plugins=dnf-plugins-core
+            dnf --version 2>/dev/null | grep -qi dnf5 && plugins=dnf5-plugins
+            if ! rpm -q "$plugins" >/dev/null 2>&1; then
+                run sudo dnf install -y "$plugins"
+                record dnf "$plugins"
+            fi
+        fi
+        run sudo dnf copr enable -y "$copr"
+        record copr "$copr"
+    fi
+
+    run sudo dnf install -y "${missing[@]}"
+    for pkg in "${missing[@]}"; do
+        record dnf "$pkg"
+    done
+}
+
 install_packages() {
     [[ "$DISTRO" == none ]] && { log "Skipping packages."; return; }
     if ! is_supported "$DISTRO"; then
         warn "$DISTRO isn't supported yet: skipping packages."
-        warn "Install the packages listed in packages.ubuntu.txt (names may differ) yourself."
+        warn "Install the packages listed in packages.fedora.txt (names may differ) yourself."
         return
     fi
     log "Installing packages for: $DISTRO"
     "install_packages_$DISTRO"
+}
+
+# ---------------------------------------------------------------------------
+# Fonts
+# ---------------------------------------------------------------------------
+
+install_fonts() {
+    local dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/FantasqueSansMono" tmp tool existed=0
+    if command -v fc-list >/dev/null && [[ -n "$(fc-list "$NERD_FONT" family 2>/dev/null)" ]]; then
+        return 0
+    fi
+    for tool in curl tar xz; do
+        if ! command -v "$tool" >/dev/null; then
+            warn "Can't download the Nerd Font ($tool is missing): icons will show as boxes."
+            warn "Install $tool, then re-run ./install.sh (or install \"$NERD_FONT\" yourself)."
+            return 0
+        fi
+    done
+    if (( DRY_RUN )); then
+        printf '   [dry-run] download %s into %s\n' "$NERD_FONT" "$dir"
+        return 0
+    fi
+
+    log "Downloading $NERD_FONT (icons in the bar, menus and prompt)"
+    [[ -d "$dir" ]] && existed=1
+    # Record folders made on the way (e.g. ~/.local/share/fonts), so
+    # uninstall.sh removes them again once they're empty.
+    local d made=()
+    for d in "${dir%/*}" "${dir%/*/*}"; do
+        [[ -d "$d" ]] || made=("$d" "${made[@]}")
+    done
+    tmp="$(mktemp -d)"
+    if curl -fsSL --retry 2 --connect-timeout 15 -o "$tmp/font.tar.xz" "$NERD_FONT_URL" \
+        && mkdir -p "$dir" && tar -xJf "$tmp/font.tar.xz" -C "$dir"; then
+        # Only a folder this script created is removed again by uninstall.sh.
+        for d in "${made[@]}"; do record mkdir "$d"; done
+        (( existed )) || record font "$dir"
+        command -v fc-cache >/dev/null && fc-cache -f "$dir" >/dev/null 2>&1 || true
+        log "Installed $NERD_FONT into ${dir/#$HOME/\~}"
+    else
+        warn "Downloading the Nerd Font failed: icons will show as boxes. Re-run ./install.sh later."
+        (( existed )) || rm -rf "$dir"
+    fi
+    rm -rf "$tmp"
 }
 
 # ---------------------------------------------------------------------------
@@ -371,11 +464,31 @@ suggest_prompt() {
     done
 }
 
+# ---------------------------------------------------------------------------
+# First start
+# ---------------------------------------------------------------------------
+
+# On a minimal install (no login screen), say how to start Hyprland.
+suggest_session() {
+    [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && return 0
+    command -v Hyprland >/dev/null || return 0
+    echo
+    if systemctl is-enabled display-manager.service >/dev/null 2>&1; then
+        log "Log out, and pick Hyprland on the login screen."
+    else
+        local cmd=Hyprland
+        command -v start-hyprland >/dev/null && cmd=start-hyprland
+        log "Start Hyprland: reboot (or log out), log in on the text console, and run: $cmd"
+    fi
+}
+
 (( DRY_RUN )) && log "Dry run: nothing will be changed."
 choose_distro
 install_packages
+install_fonts
 link_dotfiles
 generate_theme
 (( DRY_RUN )) || reload_hyprland
 suggest_prompt
+suggest_session
 log "Done."

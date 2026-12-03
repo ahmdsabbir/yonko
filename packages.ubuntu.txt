@@ -7,6 +7,8 @@ xdg-desktop-portal-hyprland
 hyprland-qtutils
 hyprlock
 hypridle
+# Password prompts for apps (mounting drives, admin actions)
+hyprpolkitagent
 
 # Apps referenced by the config
 kitty
@@ -41,6 +43,11 @@ qalc
 wl-clipboard
 cliphist
 
-# Dotfiles tooling
+# Shell for the yonko-zsh prompt
+zsh
+
+# Dotfiles tooling (curl/xz: Nerd Font download)
 git
 stow
+curl
+xz-utils

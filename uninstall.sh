@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Undo ./install.sh: remove the symlinks, restore backed-up files, remove
-# directories it created, and remove packages / the PPA it installed.
+# directories and fonts it created, and remove packages / the PPA or COPR
+# it installed.
 #
 # Usage: ./uninstall.sh [--dry-run] [--keep-packages] [--yes]
 #
 #   --dry-run         Show what would happen, change nothing.
-#   --keep-packages   Leave apt packages and the PPA installed.
+#   --keep-packages   Leave packages and the PPA / COPR installed.
 #   --yes             Don't ask before removing packages.
 #
 # Only things recorded in ~/.local/state/yonko/changes.log are
@@ -34,7 +35,7 @@ run() {
     fi
 }
 
-usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -166,12 +167,93 @@ remove_dirs() {
 }
 
 # ---------------------------------------------------------------------------
-# 4. Remove packages and PPA install.sh added
+# 4. Remove fonts install.sh downloaded
+# ---------------------------------------------------------------------------
+
+remove_fonts() {
+    local type dir removed=0
+    while IFS=$'\t' read -r type dir; do
+        # Only a font folder of its own, never the fonts folder itself.
+        [[ -d "$dir" && "$dir" == */fonts/?* ]] || continue
+        log "Removing font ${dir/#$HOME/\~}"
+        run rm -rf "$dir"
+        removed=1
+    done < <(entries font)
+    (( removed && !DRY_RUN )) && command -v fc-cache >/dev/null && fc-cache -f >/dev/null 2>&1
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# 5. Remove packages and the PPA / COPR install.sh added
 # ---------------------------------------------------------------------------
 
 PACKAGES_REMOVED=1
 
 remove_packages() {
+    if command -v apt-get >/dev/null; then
+        remove_packages_apt
+    elif command -v dnf >/dev/null; then
+        remove_packages_dnf
+    fi
+}
+
+warn_if_hyprland() {
+    if [[ " $* " == *" hyprland "* && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+        warn "You are running Hyprland. It keeps running, but you won't be able to log back into it."
+    fi
+}
+
+remove_packages_dnf() {
+    local type pkg pkgs=() coprs=()
+    while IFS=$'\t' read -r type pkg; do
+        rpm -q "$pkg" >/dev/null 2>&1 \
+            && [[ ! " ${pkgs[*]} " == *" $pkg "* ]] && pkgs+=("$pkg")
+    done < <(entries dnf)
+    while IFS=$'\t' read -r type pkg; do
+        [[ ! " ${coprs[*]} " == *" $pkg "* ]] && coprs+=("$pkg")
+    done < <(entries copr)
+
+    if (( ${#pkgs[@]} == 0 && ${#coprs[@]} == 0 )); then
+        log "No packages or COPRs to remove."
+        return
+    fi
+
+    if (( KEEP_PACKAGES )); then
+        log "Keeping packages (--keep-packages): ${pkgs[*]:-none} ${coprs[*]:-}"
+        PACKAGES_REMOVED=0
+        return
+    fi
+
+    if (( ${#pkgs[@]} )); then
+        log "Packages installed by install.sh: ${pkgs[*]}"
+        warn_if_hyprland "${pkgs[@]}"
+        if (( DRY_RUN )); then
+            printf '   [dry-run] sudo dnf remove %s\n' "${pkgs[*]}"
+        else
+            local yes=()
+            (( ASSUME_YES )) && yes=(-y)
+            # dnf shows the full list (plus unneeded dependencies) and asks first (unless --yes).
+            if ! sudo dnf remove "${yes[@]}" "${pkgs[@]}"; then
+                warn "Package removal cancelled or failed; keeping them recorded for next time."
+                PACKAGES_REMOVED=0
+                return
+            fi
+        fi
+    fi
+
+    for pkg in "${coprs[@]}"; do
+        log "Removing COPR $pkg"
+        # Needs the copr plugin, which may just have been removed with the packages above.
+        if (( DRY_RUN )) || dnf copr --help >/dev/null 2>&1; then
+            run sudo dnf copr remove -y "$pkg"
+        else
+            run sudo rm -f "/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:${pkg%%/*}:${pkg#*/}.repo"
+        fi
+    done
+    return 0
+}
+
+remove_packages_apt() {
     local type pkg pkgs=() ppas=()
     while IFS=$'\t' read -r type pkg; do
         dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" \
@@ -194,9 +276,7 @@ remove_packages() {
 
     if (( ${#pkgs[@]} )); then
         log "Packages installed by install.sh: ${pkgs[*]}"
-        if [[ " ${pkgs[*]} " == *" hyprland "* && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-            warn "You are running Hyprland. It keeps running, but you won't be able to log back into it."
-        fi
+        warn_if_hyprland "${pkgs[@]}"
         if (( DRY_RUN )); then
             apt-get -s purge --auto-remove "${pkgs[@]}" 2>/dev/null \
                 | awk '/^Purg/{print "   [dry-run] purge " $2}'
@@ -221,7 +301,7 @@ remove_packages() {
 }
 
 # ---------------------------------------------------------------------------
-# 5. Finish
+# 6. Finish
 # ---------------------------------------------------------------------------
 
 finish_log() {
@@ -234,7 +314,7 @@ finish_log() {
     else
         # Keep only the package lines so a later run can still remove them.
         local tmp="$STATE_LOG.tmp"
-        awk -F'\t' '$1 == "apt" || $1 == "ppa"' "$STATE_LOG" > "$tmp"
+        awk -F'\t' '$1 == "apt" || $1 == "ppa" || $1 == "dnf" || $1 == "copr"' "$STATE_LOG" > "$tmp"
         mv "$tmp" "$STATE_LOG"
     fi
 }
@@ -273,8 +353,9 @@ fi
 clean_theme
 unlink_all
 restore_backups
+remove_fonts
 remove_dirs
-command -v apt-get >/dev/null && remove_packages
+remove_packages
 finish_log
 reload_hyprland
 log "Done."

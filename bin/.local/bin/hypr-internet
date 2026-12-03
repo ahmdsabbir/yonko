@@ -7,14 +7,15 @@
 #                               portal is detected, otherwise just re-check
 #
 # Uses NetworkManager's connectivity check (one tiny HTTP request to the URI in
-# NetworkManager's [connectivity] config, e.g. connectivity-check.ubuntu.com).
+# NetworkManager's [connectivity] config: Ubuntu and Fedora ship one).
 
 set -uo pipefail
 
 if [[ "${1:-}" == "--open" ]]; then
     if [[ "$(nmcli networking connectivity 2>/dev/null)" == portal ]]; then
-        # Any plain-HTTP page triggers the portal's redirect to its login page.
-        xdg-open "http://connectivity-check.ubuntu.com/" >/dev/null 2>&1 &
+        # Any plain-HTTP page triggers the portal's redirect to its login page;
+        # neverssl.com exists for exactly this.
+        xdg-open "http://neverssl.com/" >/dev/null 2>&1 &
     fi
     exit 0
 fi

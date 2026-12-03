@@ -9,7 +9,7 @@
 
 set -uo pipefail
 
-command -v makoctl >/dev/null || { echo "mako is not installed (see packages.ubuntu.txt)" >&2; exit 1; }
+command -v makoctl >/dev/null || { echo "mako is not installed (see packages.*.txt)" >&2; exit 1; }
 
 refresh_bar() { pkill -RTMIN+9 -x waybar 2>/dev/null || true; }
 dnd_on()      { makoctl mode 2>/dev/null | grep -qx do-not-disturb; }

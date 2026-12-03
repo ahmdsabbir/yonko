@@ -6,7 +6,7 @@ theme that switch everything at once.
 
 > Work in progress.
 
-- **Target:** Ubuntu 26.04, Hyprland 0.57 (Lua config, `hyprland.lua`)
+- **Target:** Ubuntu 26.04 or Fedora 45, Hyprland 0.57 (Lua config, `hyprland.lua`)
 - **Light on resources:** no blur on windows, opaque windows, no shadows, short
   animations, plain background color, event-driven bar modules, no
   always-running launcher daemon.
@@ -84,7 +84,7 @@ terminal).
 ## Install
 
 ```sh
-git clone git@github.com:ahmdsabbir/yonko.git ~/yonko
+git clone https://github.com/ahmdsabbir/yonko.git ~/yonko
 cd ~/yonko
 ./install.sh --dry-run   # preview
 ./install.sh
@@ -94,11 +94,14 @@ cd ~/yonko
 
 1. Asks which distro you're on (the detected one is preselected) and installs
    anything missing from `packages.<distro>.txt`.
-2. Removes leftover links to files that were deleted from the repo.
-3. Moves any existing file that would block a link to `<file>.bak.<timestamp>`.
-4. Symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
-5. Generates the active theme's color files (`hypr-theme apply`).
-6. Reloads everything (`hypr-reload`) and reports config errors.
+2. Downloads the Nerd Font (FantasqueSansM, for icons) into
+   `~/.local/share/fonts` if it isn't installed.
+3. Removes leftover links to files that were deleted from the repo.
+4. Moves any existing file that would block a link to `<file>.bak.<timestamp>`.
+5. Symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
+6. Generates the active theme's color files (`hypr-theme apply`).
+7. Reloads everything (`hypr-reload`) and reports config errors, or says how
+   to start Hyprland if you aren't in it yet.
 
 It is safe to re-run, and records every change in
 `~/.local/state/yonko/changes.log` so `uninstall.sh` can undo it.
@@ -113,13 +116,37 @@ It is safe to re-run, and records every change in
 | Distro | Packages |
 | ------ | -------- |
 | Ubuntu | [`packages.ubuntu.txt`](packages.ubuntu.txt); adds `ppa:cppiber/hyprland` if missing |
+| Fedora | [`packages.fedora.txt`](packages.fedora.txt); enables the [`sdegler/hyprland`](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/) COPR if missing |
 | Arch   | not yet: install packages yourself, linking still works |
-| Fedora | not yet: install packages yourself, linking still works |
+
+#### Fedora from a minimal install
+
+The Fedora list works from a minimal install (no desktop): it also installs
+graphics drivers, PipeWire audio, Wi-Fi, fonts, a cursor theme and XWayland.
+Fedora has no `pulsemixer`, so the mixer is `wiremix`
+([`hypr-mixer`](bin/.local/bin/hypr-mixer) picks whichever is installed).
+
+```sh
+sudo dnf install -y git           # to clone the repo
+git clone https://github.com/ahmdsabbir/yonko.git ~/yonko
+cd ~/yonko && ./install.sh        # choose Fedora
+sudo reboot                       # starts PipeWire etc.
+start-hyprland                    # after logging in on the text console
+```
+
+Without a login screen, start Hyprland from the console with `start-hyprland`.
+To have it start on login, add this to `~/.zprofile` (zsh) or
+`~/.bash_profile` (bash):
+
+```sh
+[ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && exec start-hyprland
+```
 
 To add a distro: create `packages.<id>.txt` and an `install_packages_<id>`
 function in `install.sh` (and the matching removal in `uninstall.sh`).
 
-The zsh prompt also needs zsh and oh-my-zsh, which `install.sh` doesn't install.
+The zsh prompt also needs oh-my-zsh, which `install.sh` doesn't install (zsh
+itself is in the package lists).
 The `zsh` package is only linked once oh-my-zsh is installed (linking it first
 would create `~/.oh-my-zsh` and block the oh-my-zsh installer). If the prompt
 isn't in use yet, `install.sh` ends by listing the steps to set it up.
@@ -144,14 +171,15 @@ New files inside a folder that is linked as a whole (e.g.
 
 Reverts exactly what `install.sh` recorded, newest first: removes the generated
 theme files, removes symlinks that point into this repo (nothing else), moves
-backed-up files back, removes folders it created (if empty), and purges the
-packages it installed plus the PPA it added (apt asks first). Packages you had
-before are never touched.
+backed-up files back, removes folders it created (if empty) and the Nerd Font
+it downloaded, and removes the packages it installed plus the PPA (Ubuntu) or
+COPR (Fedora) it added (apt / dnf asks first). Packages you had before are
+never touched.
 
 | Option            | Effect                                   |
 | ----------------- | ---------------------------------------- |
 | `--dry-run`       | show what would happen, change nothing   |
-| `--keep-packages` | leave packages and the PPA installed     |
+| `--keep-packages` | leave packages and the PPA / COPR        |
 | `--yes`           | don't ask before removing packages       |
 
 Kept packages stay in the log so a later run can remove them. Without a log
@@ -180,8 +208,8 @@ rarely; no custom scripts run in the background.
 | Privacy | only while the mic or screen sharing is in use | — | — | — |
 | CPU / RAM | `20% 󰻠  32% 󰍛` in one pill; a value's half darkens above 85% / 80% | htop | — | — |
 | Media | `󰏤` / `󰐊` while something plays (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
-| Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer) |
-| Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer) |
+| Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer / wiremix) |
+| Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Network | Wi-Fi name + signal, or 󰈀 on Ethernet | Wi-Fi menu | — | network settings (nmtui) |
 | Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 30 s) | re-check; opens the login page on captive portals | — | — |
 | Battery | laptops only | — | — | — |
@@ -449,5 +477,6 @@ Done:
 
 Not yet:
 
-- [ ] Package lists for Arch and Fedora
+- [x] Package list for Fedora
+- [ ] Package list for Arch
 - [ ] Managing `~/.zshrc` (and installing oh-my-zsh + plugins)

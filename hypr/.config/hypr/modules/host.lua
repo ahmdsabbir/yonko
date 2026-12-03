@@ -3,7 +3,9 @@
 -- Machines without a host file just use the generic modules.
 
 local function hostname()
-    local f = io.open("/etc/hostname", "r")
+    -- /etc/hostname can be missing (e.g. Fedora with a DHCP-assigned name);
+    -- the kernel always knows the current one.
+    local f = io.open("/etc/hostname", "r") or io.open("/proc/sys/kernel/hostname", "r")
     if not f then return nil end
     local name = f:read("l")
     f:close()

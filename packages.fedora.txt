@@ -1,0 +1,96 @@
+# dnf packages installed by ./install.sh when "Fedora" is chosen.
+# One per line. Blank lines and # comments are ignored.
+# Checked against Fedora 45. Works from a minimal install (no desktop):
+# it also pulls in graphics, audio, fonts and the other pieces a desktop
+# install would already have.
+
+# Hyprland ecosystem (from the sdegler/hyprland COPR; install.sh enables it)
+hyprland
+xdg-desktop-portal-hyprland
+hyprland-guiutils
+hyprlock
+hypridle
+hyprpicker
+# Password prompts for apps (mounting drives, admin actions)
+hyprpolkitagent
+
+# Graphics, X11 apps (e.g. Chrome), Qt apps on Wayland
+mesa-dri-drivers
+mesa-vulkan-drivers
+xorg-x11-server-Xwayland
+qt6-qtwayland
+# File picker / screen sharing for GTK apps
+xdg-desktop-portal-gtk
+
+# Audio: PipeWire (+ PulseAudio/ALSA compatibility), laptop sound firmware
+pipewire
+pipewire-pulseaudio
+pipewire-alsa
+wireplumber
+alsa-sof-firmware
+
+# Network: Wi-Fi, nmtui (Waybar right-click), internet check (Waybar pill)
+NetworkManager
+NetworkManager-wifi
+NetworkManager-tui
+NetworkManager-config-connectivity-fedora
+
+# Fonts, cursor, icons (the Nerd Font is downloaded by install.sh)
+liberation-mono-fonts
+google-noto-sans-mono-fonts
+google-noto-sans-fonts
+google-noto-color-emoji-fonts
+adwaita-cursor-theme
+adwaita-icon-theme
+fontconfig
+
+# Apps referenced by the config
+kitty
+waybar
+nautilus
+htop
+# Audio mixer (Waybar right-click on volume/mic), opens in kitty
+# (Fedora has no pulsemixer; hypr-mixer uses wiremix instead)
+wiremix
+# Screenshots (grim/slurp), screen freeze + color picker (hyprpicker), annotation (swappy)
+grim
+slurp
+swappy
+# Copy text from the screen (SUPER+SHIFT+X): OCR engine + English
+tesseract
+tesseract-langpack-eng
+
+# Notifications (+ notify-send for scripts)
+mako
+libnotify
+
+# Used by keybinds and scripts (brightness, media keys, menus)
+brightnessctl
+playerctl
+python3
+procps-ng
+xdg-utils
+xdg-user-dirs
+# Light/dark preference for GTK apps (gsettings)
+glib2
+gsettings-desktop-schemas
+dconf
+
+# Launcher and menus: rofi; emoji picker; calculator engine
+rofi
+rofimoji
+qalculate
+
+# Clipboard: copy from menus (emoji, calculator) + history (SUPER+SHIFT+V)
+wl-clipboard
+cliphist
+
+# Shell for the yonko-zsh prompt
+zsh
+
+# Dotfiles tooling (curl/tar/xz: Nerd Font download)
+git
+stow
+curl
+tar
+xz

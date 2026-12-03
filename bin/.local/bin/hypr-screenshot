@@ -17,13 +17,17 @@
 set -uo pipefail
 
 SELF="$0"
-DIR="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
+# xdg-user-dir prints $HOME itself when Pictures isn't configured (e.g. a
+# minimal install): use ~/Pictures then, not ~/Screenshots.
+PICTURES="$(xdg-user-dir PICTURES 2>/dev/null || true)"
+[[ -n "$PICTURES" && "$PICTURES" != "$HOME" ]] || PICTURES="$HOME/Pictures"
+DIR="$PICTURES/Screenshots"
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 die() { notify-send -u low -a Screenshot "Screenshot failed" "$1" 2>/dev/null; echo "hypr-screenshot: $1" >&2; exit 1; }
 
 for cmd in grim wl-copy; do
-    command -v "$cmd" >/dev/null || die "$cmd is not installed (see packages.ubuntu.txt)"
+    command -v "$cmd" >/dev/null || die "$cmd is not installed (see packages.*.txt)"
 done
 
 mode="${1:-}"; shift || true
@@ -81,7 +85,7 @@ select_area() {
 # --- Text (OCR): nothing is saved, only the text is copied -------------------------
 
 if [[ "$mode" == text ]]; then
-    command -v tesseract >/dev/null || die "tesseract is not installed (see packages.ubuntu.txt)"
+    command -v tesseract >/dev/null || die "tesseract is not installed (see packages.*.txt)"
     select_area
     # Capture at 2x: OCR reads small UI text much better when upscaled.
     # Trailing spaces trimmed; leading blank lines dropped ($(...) drops trailing ones).

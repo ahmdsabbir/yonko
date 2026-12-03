@@ -10,6 +10,10 @@ hl.on("hyprland.start", function ()
 
     hl.exec_cmd("waybar")
 
+    -- Password prompts for apps (mounting drives, admin actions). Does nothing
+    -- if hyprpolkitagent isn't installed.
+    hl.exec_cmd("systemctl --user start hyprpolkitagent")
+
     -- Idle: dim, lock, screens off (hypridle.conf). Guard against a second
     -- copy in case its systemd unit is ever started too.
     hl.exec_cmd("pgrep -x hypridle >/dev/null || hypridle")
