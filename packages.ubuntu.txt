@@ -1,43 +1,47 @@
-# apt packages installed by ./install.sh when "Ubuntu" is chosen.
+# apt packages ./install.sh installs on Ubuntu (only the ones missing).
 # One per line. Blank lines and # comments are ignored.
+#
+# Hyprland itself is NOT installed: install it first (e.g. from
+# ppa:cppiber/hyprland). The hypr* tools below come from the same place, so
+# they install from whatever repo gave you Hyprland; if none has them, the
+# installer says so and skips them.
+#
+# "@job" marks the app yonko uses for a job. If you already have another app
+# for that job, the installer asks: use ours, keep yours, or (where both can
+# run) keep both. Keeping yours skips the package. Jobs: terminal filemanager
+# launcher screenshot lock notifications bar idle polkit.
 
-# Hyprland ecosystem (from ppa:cppiber/hyprland on Ubuntu)
-hyprland
-xdg-desktop-portal-hyprland
-hyprland-qtutils
-hyprlock
-hypridle
-# Password prompts for apps (mounting drives, admin actions)
-hyprpolkitagent
+# Lock screen, idle (dim / lock / screens off), password prompts, color picker
+hyprlock            @lock
+hypridle            @idle
+hyprpolkitagent     @polkit
+hyprpicker
 
-# Apps referenced by the config
-kitty
-waybar
-nautilus
-# Audio mixer (Waybar right-click on volume/mic), opens in kitty
+# Apps the look is built around
+kitty               @terminal
+waybar              @bar
+mako-notifier       @notifications
+libnotify-bin
+nautilus            @filemanager
+# Launcher and every menu (power, Wi-Fi, clipboard, files...): always installed
+rofi                @launcher
+rofimoji
+qalc
+
+# Audio controls (wpctl), mixer (Waybar right-click on volume/mic)
+wireplumber
 pulsemixer
-# Screenshots (grim/slurp), screen freeze + color picker (hyprpicker), annotation (swappy)
+
+# Screenshots (grim/slurp), annotation (swappy), copy text from screen (OCR)
 grim
 slurp
-hyprpicker
-swappy
-# Copy text from the screen (SUPER+SHIFT+X): OCR engine + English
+swappy              @screenshot
 tesseract-ocr
 tesseract-ocr-eng
 
-# Notifications (+ notify-send for scripts)
-mako-notifier
-libnotify-bin
-
-# Used by keybinds (wpctl, brightness, media keys)
-wireplumber
+# Used by keybinds and scripts (brightness, media keys)
 brightnessctl
 playerctl
-
-# Launcher and menus: rofi; emoji picker; calculator engine
-rofi
-rofimoji
-qalc
 
 # File search (SUPER+F)
 fd-find

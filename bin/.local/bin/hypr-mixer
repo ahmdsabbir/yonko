@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Audio mixer (Waybar right-click on volume / mic): the first one installed of
 # pulsemixer (Ubuntu), wiremix (Fedora) or pavucontrol (GUI).
-# Terminal mixers open in kitty with class hypr-mixer (floated by rules.lua).
+# Terminal mixers open in the chosen terminal (hypr-term) with class
+# hypr-mixer (floated by rules.lua).
+
+TERM_APP="$(dirname "$(readlink -f "$0")")/hypr-term"
 
 if command -v pulsemixer >/dev/null; then
-    exec kitty --class hypr-mixer -e pulsemixer
+    exec "$TERM_APP" --class hypr-mixer -- pulsemixer
 elif command -v wiremix >/dev/null; then
-    exec kitty --class hypr-mixer -e wiremix
+    exec "$TERM_APP" --class hypr-mixer -- wiremix
 elif command -v pavucontrol >/dev/null; then
     exec pavucontrol
 fi

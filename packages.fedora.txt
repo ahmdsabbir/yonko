@@ -1,39 +1,48 @@
-# dnf packages installed by ./install.sh when "Fedora" is chosen.
+# dnf packages ./install.sh installs on Fedora (only the ones missing).
 # One per line. Blank lines and # comments are ignored.
-# Checked against Fedora 45. Works from a minimal install (no desktop):
-# it also pulls in graphics, audio, fonts and the other pieces a desktop
-# install would already have.
+#
+# Hyprland itself is NOT installed: install it first (e.g. from the
+# sdegler/hyprland COPR). The hypr* tools below come from the same place, so
+# they install from whatever repo gave you Hyprland; if none has them, the
+# installer says so and skips them.
+#
+# "@job" marks the app yonko uses for a job. If you already have another app
+# for that job, the installer asks: use ours, keep yours, or (where both can
+# run) keep both. Keeping yours skips the package. Jobs: terminal filemanager
+# launcher screenshot lock notifications bar idle polkit.
 
-# Hyprland ecosystem (from the sdegler/hyprland COPR; install.sh enables it)
-hyprland
-xdg-desktop-portal-hyprland
-hyprland-guiutils
-hyprlock
-hypridle
+# Lock screen, idle (dim / lock / screens off), password prompts, color picker
+hyprlock            @lock
+hypridle            @idle
+hyprpolkitagent     @polkit
 hyprpicker
-# Password prompts for apps (mounting drives, admin actions)
-hyprpolkitagent
 
-# Graphics, X11 apps (e.g. Chrome), Qt apps on Wayland
-mesa-dri-drivers
-mesa-vulkan-drivers
-xorg-x11-server-Xwayland
-qt6-qtwayland
-# File picker / screen sharing for GTK apps
-xdg-desktop-portal-gtk
+# Apps the look is built around
+kitty               @terminal
+waybar              @bar
+mako                @notifications
+libnotify
+nautilus            @filemanager
+# Launcher and every menu (power, Wi-Fi, clipboard, files...): always installed
+rofi                @launcher
+rofimoji
+qalculate
 
-# Audio: PipeWire (+ PulseAudio/ALSA compatibility), laptop sound firmware
-pipewire
-pipewire-pulseaudio
-pipewire-alsa
+# Audio controls (wpctl), mixer (Waybar right-click on volume/mic)
+# (Fedora has no pulsemixer; hypr-mixer uses wiremix instead)
 wireplumber
-alsa-sof-firmware
+wiremix
 
-# Network: Wi-Fi, nmtui (Waybar right-click), internet check (Waybar pill)
-NetworkManager
-NetworkManager-wifi
+# Network: Wi-Fi menu (nmcli), settings (nmtui), internet check (Waybar)
 NetworkManager-tui
 NetworkManager-config-connectivity-fedora
+
+# Screenshots (grim/slurp), annotation (swappy), copy text from screen (OCR)
+grim
+slurp
+swappy              @screenshot
+tesseract
+tesseract-langpack-eng
 
 # Fonts, cursor, icons (the Nerd Font is downloaded by install.sh)
 liberation-mono-fonts
@@ -43,25 +52,6 @@ google-noto-color-emoji-fonts
 adwaita-cursor-theme
 adwaita-icon-theme
 fontconfig
-
-# Apps referenced by the config
-kitty
-waybar
-nautilus
-# Audio mixer (Waybar right-click on volume/mic), opens in kitty
-# (Fedora has no pulsemixer; hypr-mixer uses wiremix instead)
-wiremix
-# Screenshots (grim/slurp), screen freeze + color picker (hyprpicker), annotation (swappy)
-grim
-slurp
-swappy
-# Copy text from the screen (SUPER+SHIFT+X): OCR engine + English
-tesseract
-tesseract-langpack-eng
-
-# Notifications (+ notify-send for scripts)
-mako
-libnotify
 
 # Used by keybinds and scripts (brightness, media keys, menus)
 brightnessctl
@@ -74,11 +64,6 @@ xdg-user-dirs
 glib2
 gsettings-desktop-schemas
 dconf
-
-# Launcher and menus: rofi; emoji picker; calculator engine
-rofi
-rofimoji
-qalculate
 
 # File search (SUPER+F)
 fd-find

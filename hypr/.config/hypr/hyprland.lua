@@ -6,7 +6,7 @@
 
 -- Drop cached modules so `hyprctl reload` picks up edits to them.
 for name in pairs(package.loaded) do
-    if name:match("^modules%.") or name:match("^themes%.") then
+    if name:match("^modules%.") or name:match("^themes%.") or name:match("^hosts%.") then
         package.loaded[name] = nil
     end
 end
@@ -22,5 +22,13 @@ require("modules.input")
 require("modules.keybinds")
 require("modules.rules")
 
--- Machine-specific overrides: hosts/<hostname>.lua (keep last)
+-- Machine-specific overrides: hosts/<hostname>.lua
 require("modules.host")
+
+-- Your own settings: ~/.config/hypr/user.lua (keep last, so it wins).
+-- Not part of these dotfiles: install.sh creates it once and never
+-- overwrites it, so `hypr-update` can't clash with your edits.
+package.loaded["user"] = nil
+if package.searchpath("user", package.path) then
+    require("user")
+end

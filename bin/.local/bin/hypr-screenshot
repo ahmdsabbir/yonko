@@ -150,7 +150,13 @@ wl-copy --type image/png < "$file"
         -A default=Annotate -A open=Open \
         "Screenshot saved" "Copied to clipboard · click to annotate\n${file/#$HOME/\~}" 2>/dev/null)"
     case "$action" in
-        default) command -v swappy >/dev/null && swappy -f "$file" -o "$file" ;;
+        default)  # the editor chosen at install (hypr-app screenshot): swappy or satty
+            editor="$("$(dirname "$(readlink -f "$SELF")")/hypr-app" -n screenshot 2>/dev/null || echo swappy)"
+            command -v "$editor" >/dev/null || editor=swappy
+            case "$editor" in
+                satty)  command -v satty  >/dev/null && satty --filename "$file" --output-filename "$file" ;;
+                *)      command -v swappy >/dev/null && swappy -f "$file" -o "$file" ;;
+            esac ;;
         open)    xdg-open "$file" >/dev/null 2>&1 ;;
     esac
 ) >/dev/null 2>&1 &

@@ -4,6 +4,11 @@ My Hyprland setup: minimal, monotone, easy on the eyes and light on the
 machine. Built from scratch on top of the stock config, with a light and a dark
 theme that switch everything at once.
 
+It's a theme for an existing Hyprland install: it doesn't install Hyprland,
+it adds the look on top. It shows you everything before changing anything, asks
+before replacing apps you already have, and `uninstall.sh` puts the system
+back the way it was.
+
 > Work in progress.
 
 - **Target:** Ubuntu 26.04 or Fedora 45, Hyprland 0.57 (Lua config, `hyprland.lua`)
@@ -13,18 +18,22 @@ theme that switch everything at once.
 
 ## Components
 
+Apps marked * do a job you may already have an app for; the installer asks
+whether to use ours, keep yours, or both ([Your own apps](#your-own-apps)).
+
 | Role            | Tool                                   |
 | --------------- | -------------------------------------- |
 | Compositor      | Hyprland                               |
-| Bar             | Waybar                                 |
-| Launcher, menus | rofi (+ qalc calculator, rofimoji)     |
-| Terminal        | kitty                                  |
-| Notifications   | mako                                   |
-| Lock / idle     | hyprlock / hypridle                    |
-| Screenshots     | grim + slurp, swappy (annotate), hyprpicker, tesseract (OCR) |
+| Bar             | Waybar *                               |
+| Launcher, menus | rofi * (+ qalc calculator, rofimoji)   |
+| Terminal        | kitty *                                |
+| Notifications   | mako *                                 |
+| Lock / idle     | hyprlock * / hypridle *                |
+| Screenshots     | grim + slurp, swappy * (annotate), hyprpicker, tesseract (OCR) |
 | Clipboard       | cliphist + wl-clipboard                |
 | Shell prompt    | zsh + oh-my-zsh, custom `yonko-zsh` theme |
-| File manager    | Nautilus                               |
+| File manager    | Nautilus *                             |
+| Password prompts | hyprpolkitagent *                     |
 | Themes          | `hypr-theme` (light / dark)            |
 
 ## Keybindings
@@ -37,9 +46,9 @@ terminal).
 | --- | --- |
 | **Apps** | |
 | SUPER + SPACE | app launcher |
-| SUPER + Enter | terminal (kitty) |
+| SUPER + Enter | terminal (kitty, or yours) |
 | SUPER + SHIFT + Enter | drop-down terminal (toggle; keeps its session) |
-| SUPER + E | file manager (Nautilus) |
+| SUPER + E | file manager (Nautilus, or yours) |
 | SUPER + = | calculator |
 | SUPER + . | emoji / symbols |
 | SUPER + SHIFT + V | clipboard history |
@@ -84,58 +93,129 @@ terminal).
 
 ## Install
 
+First install Hyprland 0.55 or newer (0.57 recommended) your usual way, e.g.
+Fedora: the [`sdegler/hyprland`](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/)
+COPR; Ubuntu: `ppa:cppiber/hyprland`. Then:
+
 ```sh
 git clone https://github.com/ahmdsabbir/yonko.git ~/yonko
 cd ~/yonko
-./install.sh --dry-run   # preview
+./install.sh --dry-run   # show the plan only
 ./install.sh
 ```
 
 `install.sh`:
 
-1. Asks which distro you're on (the detected one is preselected) and installs
-   anything missing from `packages.<distro>.txt`.
-2. Asks which app should open text files (first install only; the answer is
-   remembered): GNOME Text Editor, Neovim in a kitty window, or keep the
-   current one. It installs the editor and makes it the default. Then, the
-   same way, which system monitor the Waybar CPU / RAM click opens: btop
-   (graphs, follows the theme) or htop.
-3. Downloads the Nerd Font (FantasqueSansM, for icons) into
+1. Checks that Hyprland is installed and new enough (it never installs or
+   removes Hyprland itself).
+2. Asks which distro you're on (the detected one is preselected).
+3. Asks which app should open text files (GNOME Text Editor, Neovim in a
+   terminal window, or keep the current one) and which system monitor the
+   Waybar CPU / RAM click opens (btop, which follows the theme, or htop).
+   Both are asked once and remembered.
+4. Looks for apps you already have for each job and asks what to do
+   ([Your own apps](#your-own-apps)).
+5. **Shows the plan and asks before changing anything**: packages to install,
+   packages already there, your apps kept / switched off / uninstalled, config
+   files to move aside, what gets linked.
+6. Installs only the missing packages from `packages.<distro>.txt`, from
+   whatever repos you have enabled. The `hypr*` tools (hyprlock, hypridle,
+   hyprpicker, hyprpolkitagent) come from wherever your Hyprland came from;
+   if no repo has one, the plan lists it as skipped.
+7. Downloads the Nerd Font (FantasqueSansM, for icons) into
    `~/.local/share/fonts` if it isn't installed.
-4. Removes leftover links to files that were deleted from the repo.
-5. Moves any existing file that would block a link to `<file>.bak.<timestamp>`.
-6. Symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
-7. Generates the active theme's color files (`hypr-theme apply`).
-8. Reloads everything (`hypr-reload`) and reports config errors, or says how
-   to start Hyprland if you aren't in it yet.
+8. Moves any existing file that would block a link to `<file>.bak.<timestamp>`
+   (your old `hyprland.lua` too), then symlinks the dotfiles into `$HOME` with
+   [GNU Stow](https://www.gnu.org/software/stow/).
+9. Creates `~/.config/hypr/user.lua` for your own settings
+   ([below](#your-own-settings-userlua)).
+10. Switches off / uninstalls your apps as you chose, generates the theme
+    colors (`hypr-theme apply`), and reloads everything (`hypr-reload`), or
+    says how to start Hyprland if you aren't in it yet.
 
-It is safe to re-run, and records every change in
+It is safe to re-run (answers are remembered; a run that changes nothing of
+yours doesn't ask), and records every change in
 `~/.local/state/yonko/changes.log` so `uninstall.sh` can undo it.
 
 | Option          | Effect                                               |
 | --------------- | ---------------------------------------------------- |
-| `--dry-run`     | show what would happen, change nothing               |
+| `--dry-run`     | show the plan, change nothing                        |
+| `--yes`         | ask nothing: accept the plan; your apps are kept (next to ours where both can run, instead of ours where they can't) |
+| `--reconfigure` | ask the "your own apps" questions again              |
 | `--distro NAME` | `ubuntu`, `arch`, `fedora`, `none` or `auto` (detected); skips the menu |
 | `--editor NAME` | `gnome`, `nvim` or `keep`: text editor; skips the question (and changes the remembered answer) |
 | `--monitor NAME` | `btop` or `htop`: system monitor; skips the question (and changes the remembered answer) |
-| `--no-packages` | same as `--distro none`: only link dotfiles          |
+| `--no-packages` | same as `--distro none`: install nothing, only link dotfiles |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
 
 | Distro | Packages |
 | ------ | -------- |
-| Ubuntu | [`packages.ubuntu.txt`](packages.ubuntu.txt); adds `ppa:cppiber/hyprland` if missing |
-| Fedora | [`packages.fedora.txt`](packages.fedora.txt); enables the [`sdegler/hyprland`](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/) COPR if missing |
+| Ubuntu | [`packages.ubuntu.txt`](packages.ubuntu.txt) (apt) |
+| Fedora | [`packages.fedora.txt`](packages.fedora.txt) (dnf). Fedora has no `pulsemixer`, so the mixer is `wiremix` |
 | Arch   | not yet: install packages yourself, linking still works |
 
-#### Fedora from a minimal install
+### Your own apps
 
-The Fedora list works from a minimal install (no desktop): it also installs
-graphics drivers, PipeWire audio, Wi-Fi, fonts, a cursor theme and XWayland.
-Fedora has no `pulsemixer`, so the mixer is `wiremix`
-([`hypr-mixer`](bin/.local/bin/hypr-mixer) picks whichever is installed).
+For each job below, if you already have another app for it, `install.sh`
+asks before touching it:
+
+| Job | Ours | Yours, e.g. | Both at once? |
+| --- | --- | --- | --- |
+| Terminal | kitty | foot, alacritty, wezterm, ghostty, konsole, ptyxis... | yes |
+| File manager | Nautilus | Thunar, Dolphin, Nemo, PCManFM... | yes |
+| App launcher | rofi | fuzzel, wofi, tofi, walker, anyrun | yes |
+| Screenshot editor | swappy | satty | yes |
+| Lock screen | hyprlock | swaylock, gtklock | yes |
+| Notifications | mako | dunst, swaync, fnott | no |
+| Bar | Waybar | HyprPanel, ironbar, nwg-panel, eww, ags, quickshell | no |
+| Idle | hypridle | swayidle | no |
+| Password prompts | hyprpolkitagent | polkit-gnome, polkit-kde, lxpolkit... | no |
+
+- **Both can run:** *use ours* (yours is uninstalled), *keep yours* (ours isn't
+  installed; the shortcuts open yours), or *keep both* (shortcuts open ours).
+  If you already have both, nothing is asked.
+- **Only one can run:** *use ours* (yours is switched off: its systemd user
+  service is disabled and its autostart entry hidden; you can also choose to
+  uninstall it) or *keep yours* (ours isn't installed).
+- rofi is always installed: every menu (power, Wi-Fi, clipboard, files,
+  emoji, calculator) is built on it. Keeping your launcher only changes
+  SUPER + SPACE.
+- Before uninstalling one of your apps, the installer checks what depends
+  on it. It won't remove anything yonko itself needs (e.g. Fedora's rofimoji
+  requires wofi), and asks again if other packages would go with it.
+- Keeping your Waybar / mako / kitty alternative also skips our config for
+  it (and its theme colors). Hyprland starts the kept app at login; for one it
+  can't start generically (eww), the installer tells you to start it from
+  `user.lua`.
+
+The answers live in `~/.local/state/yonko/apps` (`hypr-app --list` shows
+them), read by Hyprland ([`modules/apps.lua`](hypr/.config/hypr/modules/apps.lua))
+and the scripts. Edit it to switch, then SUPER + SHIFT + R; or re-run
+`./install.sh --reconfigure`. Everything is recorded, so `uninstall.sh`
+reinstalls what was uninstalled and switches back on what was switched off.
+
+### Your own settings (`user.lua`)
+
+`~/.config/hypr/user.lua` is loaded last, after all of yonko's modules, so
+anything in it wins: monitors, keyboard layout, extra apps and shortcuts. It
+isn't part of the repo: `install.sh` creates it once (with commented
+examples), never overwrites it, and `hypr-update` leaves it alone. If your
+old `hyprland.lua` was moved aside, copy what you want to keep from it into
+`user.lua`. `uninstall.sh` removes it only if you never edited it.
+
+### Fedora from a minimal install
+
+On a minimal install (no desktop), first install Hyprland and what any
+Wayland desktop needs (graphics drivers, audio, Wi-Fi); yonko only adds its
+own apps. For example:
 
 ```sh
-sudo dnf install -y git           # to clone the repo
+sudo dnf install -y dnf5-plugins git
+sudo dnf copr enable -y sdegler/hyprland
+sudo dnf install -y hyprland xdg-desktop-portal-hyprland hyprland-guiutils \
+    mesa-dri-drivers mesa-vulkan-drivers xorg-x11-server-Xwayland qt6-qtwayland \
+    xdg-desktop-portal-gtk pipewire pipewire-pulseaudio pipewire-alsa \
+    wireplumber alsa-sof-firmware NetworkManager-wifi
 git clone https://github.com/ahmdsabbir/yonko.git ~/yonko
 cd ~/yonko && ./install.sh        # choose Fedora
 sudo reboot                       # starts PipeWire etc.
@@ -150,8 +230,9 @@ To have it start on login, add this to `~/.zprofile` (zsh) or
 [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && exec start-hyprland
 ```
 
-To add a distro: create `packages.<id>.txt` and an `install_packages_<id>`
-function in `install.sh` (and the matching removal in `uninstall.sh`).
+To add a distro: create `packages.<id>.txt` and teach the package helpers in
+`install.sh` (`pkg_installed`, `pkg_available`, ...) and `uninstall.sh` its
+package manager.
 
 The zsh prompt also needs oh-my-zsh, which `install.sh` doesn't install (zsh
 itself is in the package lists).
@@ -193,18 +274,21 @@ on the others. Open terminals pick up prompt changes in a new shell.
 ./uninstall.sh
 ```
 
-Reverts exactly what `install.sh` recorded, newest first: removes the generated
-theme files, removes symlinks that point into this repo (nothing else), moves
-backed-up files back, removes folders it created (if empty) and the Nerd Font
-it downloaded, puts back your previous default text editor, and removes the
-packages it installed plus the PPA (Ubuntu) or
-COPR (Fedora) it added (apt / dnf asks first). Packages you had before are
-never touched.
+Reverts exactly what `install.sh` recorded, newest first, back to how the
+system was before: removes the generated theme files, removes symlinks that
+point into this repo (nothing else), moves backed-up files back (your old
+Hyprland config included), removes `user.lua` if you never edited it, removes
+folders it created (if empty) and the Nerd Font it downloaded, puts back your
+previous default text editor, reinstalls your apps it uninstalled, switches
+your apps it switched off back on, and removes the packages it installed
+(apt / dnf asks first). Packages you had before, and Hyprland, are never
+touched. (Installs from before this version also had a PPA / COPR recorded;
+those are removed too.)
 
 | Option            | Effect                                   |
 | ----------------- | ---------------------------------------- |
 | `--dry-run`       | show what would happen, change nothing   |
-| `--keep-packages` | leave packages and the PPA / COPR        |
+| `--keep-packages` | leave the packages it installed (your uninstalled apps still come back) |
 | `--yes`           | don't ask before removing packages       |
 
 Kept packages stay in the log so a later run can remove them. Without a log
@@ -250,7 +334,7 @@ CPU, RAM │ bell, power.
 
 The Wi-Fi menu (`hypr-wifi`) lists nearby networks, strongest first: pick one
 to connect (a password is asked only for new secured networks), or disconnect,
-rescan, or turn Wi-Fi on/off. The mixer, nmtui and the system monitor open in kitty as
+rescan, or turn Wi-Fi on/off. The mixer, nmtui and the system monitor open in the terminal (kitty, or yours) as
 centered floating windows.
 
 **Power modal** (power icon, or SUPER + Escape): four big buttons over the
@@ -266,7 +350,7 @@ rofi, styled after the "hyprink monotone" launcher: a centered 764 px panel
 with 80 px rows, big icons, a solid selected row, over a lightly blurred
 backdrop. It runs only while open.
 
-- **Apps** (SUPER + SPACE): most-used first; terminal apps open in kitty.
+- **Apps** (SUPER + SPACE): most-used first; terminal apps open in the terminal (kitty, or yours).
 - **Calculator** (SUPER + =, `hypr-calc`, qalc): type, Enter to calculate,
   Enter on the result to copy it. E.g. `2^10`, `15% * 80`, `5 km to mi`,
   `90 min to h`, `100 fahrenheit to celsius`, `50 USD to EUR` (offline rates),
@@ -455,13 +539,15 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `hypr-windows` | window switcher |
 | `hypr-wifi` | Wi-Fi menu |
 | `hypr-internet` | internet status for Waybar |
-| `hypr-notify` | notification controls (do-not-disturb, dismiss, restore) |
+| `hypr-notify` | notification controls (do-not-disturb, dismiss, restore) for mako, dunst or swaync |
 | `hypr-dropdown` | drop-down terminal toggle |
 | `hypr-keys` | keybinding cheat sheet (`--print` for the terminal) |
 | `hypr-brightness` | brightness for Waybar and the brightness keys (`up` / `down`) |
 | `hypr-monitor` | system monitor: the one chosen at install (btop or htop) |
 | `hypr-mixer` | audio mixer: pulsemixer, wiremix or pavucontrol, whichever is installed |
 | `hypr-update` | pull this repo and re-run `install.sh` (`--check`, `--no-packages`) |
+| `hypr-app` | which app does a job (`hypr-app terminal`, `--list`): your install answers |
+| `hypr-term` | open the chosen terminal, optionally running a command with a window class |
 
 ### Hyprland config
 

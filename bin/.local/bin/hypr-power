@@ -77,8 +77,17 @@ case "$action" in
         exit 0
         ;;
     lock)
-        # No confirmation: locking is harmless. One hyprlock at a time.
-        pidof hyprlock >/dev/null || exec hyprlock
+        # No confirmation: locking is harmless. One lock screen at a time.
+        # The lock screen chosen at install (hypr-app lock): hyprlock, or yours.
+        locker="$("$(dirname "$(readlink -f "$SELF")")/hypr-app" lock 2>/dev/null || echo hyprlock)"
+        name="${locker%% *}"; name="${name##*/}"
+        command -v "${locker%% *}" >/dev/null || { locker=hyprlock; name=hyprlock; }
+        pidof "$name" >/dev/null && exit 0
+        case "$name" in
+            swaylock) [[ "$locker" == *" -f"* ]] || locker+=" -f" ;;   # -f: return once locked
+            gtklock)  [[ "$locker" == *" -d"* ]] || locker+=" -d" ;;
+        esac
+        exec $locker
         ;;
     logout)
         confirm "End this Hyprland session?" "󰍃" "Log out" || exit 0

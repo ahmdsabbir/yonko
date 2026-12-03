@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Undo ./install.sh: remove the symlinks, restore backed-up files, remove
-# directories and fonts it created, and remove packages / the PPA or COPR
-# it installed.
+# Undo ./install.sh, back to how the system was before it: remove the
+# symlinks, restore backed-up files, remove directories and fonts it created,
+# turn your own apps it switched off back on, reinstall your packages it
+# uninstalled, and remove the packages it installed.
 #
 # Usage: ./uninstall.sh [--dry-run] [--keep-packages] [--yes]
 #
 #   --dry-run         Show what would happen, change nothing.
-#   --keep-packages   Leave packages and the PPA / COPR installed.
+#   --keep-packages   Leave the packages install.sh installed. (Your own
+#                     packages it uninstalled are still reinstalled.)
 #   --yes             Don't ask before removing packages.
 #
 # Only things recorded in ~/.local/state/yonko/changes.log are
 # undone, so packages you already had before install.sh are never removed.
-# Only symlinks pointing into this repo are deleted.
+# Only symlinks pointing into this repo are deleted. Hyprland is never touched.
 
 set -euo pipefail
 
@@ -35,7 +37,7 @@ run() {
     fi
 }
 
-usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -202,6 +204,30 @@ restore_defaults() {
         log "Removing ${path/#$HOME/\~}"
         run rm "$path"
     done < <(entries file)
+
+    # user.lua: removed only if it's still as created; your edits are kept.
+    local sum
+    while IFS=$'\t' read -r type path sum; do
+        [[ -f "$path" ]] || continue
+        if [[ "$(sha256sum "$path" | cut -d' ' -f1)" == "$sum" ]]; then
+            log "Removing ${path/#$HOME/\~} (unchanged)"
+            run rm "$path"
+        else
+            log "Keeping ${path/#$HOME/\~}: you edited it."
+        fi
+    done < <(entries userfile)
+}
+
+# ---------------------------------------------------------------------------
+# 3c. Turn your own apps back on (systemd user units install.sh disabled)
+# ---------------------------------------------------------------------------
+
+restore_units() {
+    local type unit
+    while IFS=$'\t' read -r type unit; do
+        log "Turning $unit back on"
+        run systemctl --user enable --now "$unit" || warn "Couldn't enable $unit; run: systemctl --user enable --now $unit"
+    done < <(entries unit)
 }
 
 # ---------------------------------------------------------------------------
@@ -226,8 +252,36 @@ remove_fonts() {
 # ---------------------------------------------------------------------------
 
 PACKAGES_REMOVED=1
+REINSTALLED=1
+
+# Your packages install.sh uninstalled (in place of ours): put them back.
+# Done first, so you're never left without, say, a terminal.
+reinstall_yours() {
+    local type manager pkg apt_pkgs=() dnf_pkgs=()
+    while IFS=$'\t' read -r type manager pkg; do
+        case "$manager" in
+            apt) dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" \
+                     || [[ " ${apt_pkgs[*]} " == *" $pkg "* ]] || apt_pkgs+=("$pkg") ;;
+            dnf) rpm -q "$pkg" >/dev/null 2>&1 \
+                     || [[ " ${dnf_pkgs[*]} " == *" $pkg "* ]] || dnf_pkgs+=("$pkg") ;;
+        esac
+    done < <(entries removed)
+    (( ${#apt_pkgs[@]} + ${#dnf_pkgs[@]} )) || return 0
+
+    log "Reinstalling your packages: ${apt_pkgs[*]} ${dnf_pkgs[*]}"
+    if (( ${#apt_pkgs[@]} )); then
+        run sudo apt-get install -y "${apt_pkgs[@]}" \
+            || { warn "Reinstalling failed; run: sudo apt-get install ${apt_pkgs[*]}"; REINSTALLED=0; }
+    fi
+    if (( ${#dnf_pkgs[@]} )); then
+        run sudo dnf install -y "${dnf_pkgs[@]}" \
+            || { warn "Reinstalling failed; run: sudo dnf install ${dnf_pkgs[*]}"; REINSTALLED=0; }
+    fi
+    return 0
+}
 
 remove_packages() {
+    reinstall_yours
     if command -v apt-get >/dev/null; then
         remove_packages_apt
     elif command -v dnf >/dev/null; then
@@ -345,16 +399,18 @@ remove_packages_apt() {
 finish_log() {
     (( DRY_RUN )) && return 0
     [[ -f "$STATE_LOG" ]] || return 0
-    if (( PACKAGES_REMOVED )); then
+    if (( PACKAGES_REMOVED && REINSTALLED )); then
         # Fully reverted: nothing left to track (incl. remembered choices).
         rm "$STATE_LOG"
-        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor"
+        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
-        # Keep only the package lines so a later run can still remove them.
-        local tmp="$STATE_LOG.tmp"
-        awk -F'\t' '$1 == "apt" || $1 == "ppa" || $1 == "dnf" || $1 == "copr"' "$STATE_LOG" > "$tmp"
+        # Keep only the package lines so a later run can still finish the job.
+        local tmp="$STATE_LOG.tmp" keep="apt ppa dnf copr"
+        (( REINSTALLED )) || keep+=" removed"
+        awk -F'\t' -v keep=" $keep " 'index(keep, " " $1 " ")' "$STATE_LOG" > "$tmp"
         mv "$tmp" "$STATE_LOG"
+        rm -f "$STATE_DIR/apps"
     fi
 }
 
@@ -396,6 +452,7 @@ restore_defaults
 remove_fonts
 remove_dirs
 remove_packages
+restore_units
 finish_log
 reload_hyprland
 log "Done."

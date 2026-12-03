@@ -86,10 +86,10 @@ hl.window_rule({
     workspace = "special:dropdown silent",
 })
 
--- Screenshot annotation editor
+-- Screenshot annotation editor (swappy, or satty if chosen at install)
 hl.window_rule({
     name  = "float-swappy",
-    match = { class = "^swappy$" },
+    match = { class = "^(swappy|com\\.gabm\\.satty)$" },
 
     float  = true,
     center = true,

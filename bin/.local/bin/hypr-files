@@ -45,12 +45,15 @@ path="$HOME/${choice%/}"
 case "$status" in
     0)  # Enter: open with the default app (folders open in the file manager)
         setsid -f xdg-open "$path" >/dev/null 2>&1 ;;
-    10) # Alt+Enter: open the containing folder, with the item selected if possible
-        if command -v nautilus >/dev/null; then
-            setsid -f nautilus --select "$path" >/dev/null 2>&1
-        else
-            setsid -f xdg-open "$(dirname "$path")" >/dev/null 2>&1
-        fi ;;
+    10) # Alt+Enter: open the containing folder in the chosen file manager
+        # (hypr-app filemanager), with the item selected where it can do that.
+        fm="$("$(dirname "$(readlink -f "$0")")/hypr-app" -n filemanager 2>/dev/null || echo nautilus)"
+        command -v "$fm" >/dev/null || fm=""
+        case "$fm" in
+            nautilus|dolphin|nemo) setsid -f "$fm" --select "$path" >/dev/null 2>&1 ;;
+            "") setsid -f xdg-open "$(dirname "$path")" >/dev/null 2>&1 ;;
+            *)  setsid -f "$fm" "$(dirname "$path")" >/dev/null 2>&1 ;;
+        esac ;;
     11) # Shift+Enter: copy the full path
         printf '%s' "$path" | wl-copy && notify "Path copied" "$path" ;;
 esac

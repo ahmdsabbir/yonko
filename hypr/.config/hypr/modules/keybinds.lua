@@ -93,7 +93,7 @@ bind("CTRL + Print",            run(bin .. "hypr-screenshot window"), "Screensho
 bind(mainMod .. " + Print",     run(bin .. "hypr-screenshot menu"),   "Screenshots: Menu (with delays)")
 bind(mainMod .. " + SHIFT + X", run(bin .. "hypr-screenshot text"),   "Screenshots: Copy the text in an area (OCR)")
 
--- --- Notifications (mako) ---------------------------------------------------------
+-- --- Notifications (mako, or the app chosen at install: hypr-notify) ---------
 
 bind(mainMod .. " + N",         run(bin .. "hypr-notify dismiss"),     "Notifications: Dismiss newest")
 bind(mainMod .. " + SHIFT + N", run(bin .. "hypr-notify dismiss-all"), "Notifications: Dismiss all")

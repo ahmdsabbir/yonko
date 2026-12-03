@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Print the app chosen for a job. install.sh asks (when you already have an
+# app for a job) and writes the answers to ~/.local/state/yonko/apps; jobs
+# not listed there use yonko's own app. Hyprland reads the same file
+# (modules/apps.lua).
+#
+# Usage: hypr-app JOB      the command, e.g. "kitty" or "swayidle -w"
+#        hypr-app -n JOB   only the program name, e.g. "swayidle"
+#        hypr-app --list   every job and its app
+#
+# Jobs: terminal filemanager launcher screenshot lock notifications bar idle polkit
+
+set -uo pipefail
+
+FILE="${XDG_STATE_HOME:-$HOME/.local/state}/yonko/apps"
+
+declare -A APP=(
+    [terminal]="kitty"
+    [filemanager]="nautilus"
+    [launcher]="rofi -show drun"
+    [screenshot]="swappy"
+    [lock]="hyprlock"
+    [notifications]="mako"
+    [bar]="waybar"
+    [idle]="hypridle"
+    [polkit]="hyprpolkitagent"
+)
+JOBS=(terminal filemanager launcher screenshot lock notifications bar idle polkit)
+
+if [[ -r "$FILE" ]]; then
+    while IFS= read -r line; do
+        [[ "$line" =~ ^[[:space:]]*([a-z]+)[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*$ ]] || continue
+        [[ -n "${APP[${BASH_REMATCH[1]}]+x}" ]] && APP[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"
+    done < "$FILE"
+fi
+
+name_only=0
+case "${1:-}" in
+    -n) name_only=1; shift ;;
+    --list)
+        for job in "${JOBS[@]}"; do printf '%-14s %s\n' "$job" "${APP[$job]:-(none)}"; done
+        exit 0 ;;
+    -h|--help|"") sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+
+job="${1:-}"
+[[ -n "${APP[$job]+x}" ]] || { echo "hypr-app: unknown job: $job (see --help)" >&2; exit 2; }
+value="${APP[$job]}"
+if (( name_only )); then
+    value="${value%% *}"
+    value="${value##*/}"
+fi
+printf '%s\n' "$value"

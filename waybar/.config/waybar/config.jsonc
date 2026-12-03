@@ -146,7 +146,7 @@
         "tooltip-format-ethernet": "{ifname} · {ipaddr}\nclick: Wi-Fi menu · right-click: settings",
         "tooltip-format-disconnected": "Disconnected\nclick: Wi-Fi menu · right-click: settings",
         "on-click": "$HOME/.local/bin/hypr-wifi",
-        "on-click-right": "kitty --class hypr-nmtui -e nmtui"
+        "on-click-right": "$HOME/.local/bin/hypr-term --class hypr-nmtui -- nmtui"
     },
 
     // Internet reachability (not just the link): NetworkManager's check,

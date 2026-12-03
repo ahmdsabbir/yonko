@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
-# Install packages and symlink these dotfiles into $HOME with GNU Stow.
+# Put the yonko look on an existing Hyprland setup: install the packages it
+# needs, symlink these dotfiles into $HOME with GNU Stow, generate the theme.
 #
-# Usage: ./install.sh [--dry-run] [--distro NAME] [--editor NAME] [--no-packages] [package ...]
+# Usage: ./install.sh [options] [package ...]
 #
-#   --dry-run       Show what would happen, change nothing.
+#   --dry-run       Show the plan, change nothing.
+#   --yes           Don't ask anything: accept the plan. Apps you already have
+#                   are kept (next to ours where both can run, instead of ours
+#                   where they can't).
+#   --reconfigure   Ask again which apps to use (terminal, notifications, ...).
 #   --distro NAME   ubuntu | arch | fedora | none | auto (detected, else none).
 #                   Skips the distro menu.
 #   --editor NAME   gnome | nvim | keep: default app for text files. Asked on
 #                   the first install, then remembered.
 #   --monitor NAME  btop | htop: system monitor (Waybar CPU/RAM click). Asked
 #                   on the first install, then remembered.
-#   --no-packages   Same as --distro none: only link dotfiles.
+#   --no-packages   Same as --distro none: install nothing, only link dotfiles.
 #   package ...     Stow only these packages (default: every top-level folder).
+#
+# Needs Hyprland 0.55 or newer, already installed: Hyprland itself is never
+# installed or removed here. Before changing anything, the plan is shown
+# (packages to install, apps to switch off or uninstall, files to move aside)
+# and you confirm it.
 #
 # Safe to re-run. Existing files that would block a link are moved to
 # <file>.bak.<timestamp>, never deleted. Every change is recorded in
-# ~/.local/state/yonko/changes.log so ./uninstall.sh can undo it.
+# ~/.local/state/yonko/changes.log so ./uninstall.sh can undo it, back to how
+# the system was before.
 
 set -euo pipefail
 
@@ -23,13 +34,21 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TS="$(date +%Y%m%d-%H%M%S)"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yonko"
 STATE_LOG="$STATE_DIR/changes.log"
+APPS_FILE="$STATE_DIR/apps"       # app per job (read by modules/apps.lua, hypr-app)
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+USER_LUA="$CONFIG/hypr/user.lua"
+
+HYPRLAND_MIN=0.55   # first release with the Lua config
+HYPRLAND_TESTED=0.57
 
 # Distro menu: id, label. A distro is supported once it has
-# packages.<id>.txt and an install_packages_<id> function below.
+# packages.<id>.txt and the package functions below know its package manager.
 DISTRO_IDS=(ubuntu arch fedora)
 DISTRO_LABELS=("Ubuntu" "Arch Linux" "Fedora")
 
 DRY_RUN=0
+ASSUME_YES=0
+RECONFIGURE=0
 DISTRO=""
 EDITOR_CHOICE=""
 EDITOR_FILE="$STATE_DIR/editor"   # the remembered --editor answer
@@ -59,16 +78,18 @@ run() {
 }
 
 # Record a change for uninstall.sh: one tab-separated line per change.
-#   ppa    <ppa>             apt repository added (Ubuntu)
-#   apt    <package>         package installed (Ubuntu)
-#   copr   <copr>            COPR repository enabled (Fedora)
-#   dnf    <package>         package installed (Fedora)
-#   font   <dir>             font folder downloaded
-#   file   <path>            file written (e.g. the Neovim launcher)
-#   mime   <type> <previous> default app changed (previous may be empty)
-#   backup <target> <backup> existing file moved aside
-#   mkdir  <dir>             directory created
-#   link   <stow-package>    package symlinked
+#   apt     <package>           package installed (Ubuntu)
+#   dnf     <package>           package installed (Fedora)
+#   removed <apt|dnf> <package> one of your packages uninstalled (reinstalled on uninstall)
+#   unit    <unit>              one of your systemd user units disabled (re-enabled)
+#   font    <dir>               font folder downloaded
+#   file    <path>              file written (e.g. the Neovim launcher)
+#   userfile <path> <sha256>    user.lua created (removed on uninstall if unchanged)
+#   mime    <type> <previous>   default app changed (previous may be empty)
+#   backup  <target> <backup>   existing file moved aside
+#   mkdir   <dir>               directory created
+#   link    <stow-package>      package symlinked
+# (Older installs may also have: ppa, copr. uninstall.sh still handles them.)
 record() {
     (( DRY_RUN )) && return 0
     mkdir -p "$STATE_DIR"
@@ -76,11 +97,13 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
         --dry-run)     DRY_RUN=1 ;;
+        --yes|-y)      ASSUME_YES=1 ;;
+        --reconfigure) RECONFIGURE=1 ;;
         --distro)      [[ $# -ge 2 ]] || die "--distro needs a value"; DISTRO="$2"; shift ;;
         --distro=*)    DISTRO="${1#*=}" ;;
         --editor)      [[ $# -ge 2 ]] || die "--editor needs a value"; EDITOR_CHOICE="$2"; shift ;;
@@ -97,11 +120,71 @@ done
 
 (( EUID != 0 )) || die "Run as your normal user, not root. sudo is used where needed."
 
+# Questions need a terminal, and --yes means "don't ask".
+can_ask() { [[ -t 0 ]] && (( !ASSUME_YES )); }
+
+# Numbered menu. Usage: pick DEFAULT "question" option... ; sets PICK (1-based).
+PICK=0
+pick() {
+    local def="$1" question="$2" i choice; shift 2
+    echo "$question"
+    for (( i = 1; i <= $#; i++ )); do
+        printf '  %d) %s\n' "$i" "${!i}"
+    done
+    while :; do
+        read -r -p "Choose [$def]: " choice
+        choice="${choice:-$def}"
+        if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice >= 1 && choice <= $# )); then
+            PICK="$choice"
+            break
+        fi
+        echo "Enter a number from 1 to $#."
+    done
+    echo
+}
+
+# Yes/no question; default no.
+yes_no() {
+    local answer
+    read -r -p "$1 [y/N] " answer
+    [[ "$answer" == [yY]* ]]
+}
+
+# ---------------------------------------------------------------------------
+# Hyprland (must already be installed)
+# ---------------------------------------------------------------------------
+
+version_lt() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" == "$1" ]]; }
+
+check_hyprland() {
+    local version
+    if ! command -v Hyprland >/dev/null; then
+        local msg="Hyprland isn't installed. yonko themes an existing Hyprland setup: install Hyprland $HYPRLAND_MIN or newer first (Fedora: the sdegler/hyprland COPR; Ubuntu: ppa:cppiber/hyprland), then re-run."
+        (( DRY_RUN )) && { warn "$msg"; return 0; }
+        die "$msg"
+    fi
+    version="$(Hyprland --version 2>/dev/null | awk 'NR == 1 { print $2 }')"
+    if [[ ! "$version" =~ ^[0-9]+\.[0-9]+ ]]; then
+        warn "Couldn't read Hyprland's version; carrying on. (Needs $HYPRLAND_MIN or newer.)"
+        return 0
+    fi
+    if version_lt "$version" "$HYPRLAND_MIN"; then
+        die "Hyprland $version is too old: these dotfiles are a Lua config, which needs $HYPRLAND_MIN or newer. Update Hyprland, then re-run."
+    fi
+    if version_lt "$version" "$HYPRLAND_TESTED"; then
+        warn "Hyprland $version: these dotfiles are tested on $HYPRLAND_TESTED; some settings may not load. Updating Hyprland is recommended."
+    fi
+    log "Hyprland $version"
+}
+
 # ---------------------------------------------------------------------------
 # Distro selection
 # ---------------------------------------------------------------------------
 
-is_supported() { declare -F "install_packages_$1" >/dev/null && [[ -f "$REPO/packages.$1.txt" ]]; }
+is_supported() { [[ "$1" == ubuntu || "$1" == fedora ]] && [[ -f "$REPO/packages.$1.txt" ]]; }
+
+# True if packages can be installed / removed here.
+managed() { [[ "$DISTRO" != none ]] && is_supported "$DISTRO"; }
 
 # Best guess from /etc/os-release; empty if unknown.
 detect_distro() {
@@ -127,10 +210,10 @@ choose_distro() {
     elif [[ -n "$DISTRO" ]]; then
         [[ "$DISTRO" == none || " ${DISTRO_IDS[*]} " == *" $DISTRO "* ]] \
             || die "Unknown distro: $DISTRO (choose: ${DISTRO_IDS[*]} none)"
-    elif [[ ! -t 0 ]]; then
+    elif ! can_ask; then
         # No terminal to ask: use the detected distro, else skip packages.
         DISTRO="${detected:-none}"
-        log "No terminal for the menu; using distro: $DISTRO"
+        log "Distro: $DISTRO"
     else
         echo
         echo "Which distro is this? (installs packages for it)"
@@ -160,14 +243,487 @@ choose_distro() {
     if [[ "$DISTRO" != none && -n "$detected" && "$DISTRO" != "$detected" ]]; then
         warn "You chose $DISTRO, but this looks like $detected."
     fi
+    if [[ "$DISTRO" != none ]] && ! is_supported "$DISTRO"; then
+        warn "$DISTRO isn't supported yet: not installing packages."
+        warn "Install the ones in packages.fedora.txt yourself (names may differ)."
+    fi
+    if managed; then
+        case "$DISTRO" in
+            ubuntu) command -v apt-get >/dev/null || die "apt-get not found. Is this really Ubuntu? Re-run with --distro none to skip packages." ;;
+            fedora) command -v dnf >/dev/null && command -v rpm >/dev/null \
+                        || die "dnf not found. Is this really Fedora? Re-run with --distro none to skip packages." ;;
+        esac
+    fi
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Package manager helpers (Ubuntu: apt, Fedora: dnf)
+# ---------------------------------------------------------------------------
+
+pkg_installed() {
+    case "$DISTRO" in
+        ubuntu) dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed" ;;
+        fedora) rpm -q "$1" >/dev/null 2>&1 ;;
+        *)      return 1 ;;
+    esac
+}
+
+# Of the given packages, print those the enabled repos offer.
+pkg_available() {
+    (( $# )) || return 0
+    case "$DISTRO" in
+        ubuntu)
+            apt-cache policy "$@" 2>/dev/null | awk '
+                /^[^ ].*:$/                     { name = substr($0, 1, length($0) - 1) }
+                /^  Candidate:/ && $2 != "(none)" { print name }' ;;
+        fedora)
+            dnf -q repoquery --available --qf '%{name}\n' "$@" 2>/dev/null | sort -u ;;
+    esac
+}
+
+# Every installed package name, sorted (to see what a removal took).
+pkg_all() {
+    case "$DISTRO" in
+        ubuntu) dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 ~ /^ii/ { print $2 }' | sort -u ;;
+        fedora) rpm -qa --qf '%{NAME}\n' | sort -u ;;
+    esac
+}
+
+# Package that owns a program (path), empty if it didn't come from one.
+pkg_owner() {
+    local path out
+    path="$(readlink -f "$1")"
+    case "$DISTRO" in
+        ubuntu)
+            out="$(dpkg -S "$path" 2>/dev/null || dpkg -S "${path#/usr}" 2>/dev/null)" || return 0
+            out="${out%%$'\n'*}"; echo "${out%%:*}" ;;
+        fedora)
+            out="$(rpm -qf --qf '%{NAME}\n' "$path" 2>/dev/null)" || return 0
+            echo "${out%%$'\n'*}" ;;
+    esac
+}
+
+# Other packages that removing $1 would take with it (ones that depend on it).
+pkg_dependents() {
+    case "$DISTRO" in
+        ubuntu)
+            apt-get -s remove "$1" 2>/dev/null | awk -v p="$1" '/^Remv / && $2 != p { print $2 }' ;;
+        fedora)
+            rpm -e --test "$1" 2>&1 | sed -n 's/.* is needed by (installed) //p' \
+                | xargs -r rpm -q --qf '%{NAME}\n' 2>/dev/null | sort -u ;;
+    esac
+}
+
+# Of our packages (list + editor/monitor), print those that depend on $1.
+# (E.g. Fedora's rofimoji needs wofi, so wofi can't go while we use rofimoji.)
+needed_by_ours() {
+    local users
+    case "$DISTRO" in
+        ubuntu)  # "|pkg" = either-or dependency: rofi satisfies it, so skip those
+            users="$(apt-cache rdepends --no-recommends --no-suggests --no-conflicts --no-breaks \
+                         --no-replaces --no-enhances "$1" 2>/dev/null | sed -n 's/^  \([^ |]\)/\1/p' | sort -u)" ;;
+        fedora)
+            users="$(dnf -q repoquery --whatrequires "$1" --qf '%{name}\n' 2>/dev/null | sort -u)" ;;
+    esac
+    local pkg
+    for pkg in "${PKG_LIST[@]}" "${EXTRA_PACKAGES[@]}"; do
+        grep -qxF "$pkg" <<< "$users" && echo "$pkg"
+    done
+    return 0
+}
+
+# Package list: "name [@job]" per line. Fills PKG_LIST (names) and JOB_PKG.
+PKG_LIST=()
+declare -A JOB_PKG=()
+load_package_list() {
+    managed || return 0
+    local line name job
+    while IFS= read -r line; do
+        line="${line%%#*}"
+        read -r name job _ <<< "$line" || true
+        [[ -n "$name" ]] || continue
+        PKG_LIST+=("$name")
+        [[ "$job" == @* ]] && JOB_PKG[${job#@}]="$name"
+    done < "$REPO/packages.$DISTRO.txt"
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Apps per job: ours, yours, or both
+# ---------------------------------------------------------------------------
+
+JOBS=(terminal filemanager launcher screenshot lock notifications bar idle polkit)
+declare -A JOB_LABEL=(
+    [terminal]="Terminal"
+    [filemanager]="File manager"
+    [launcher]="App launcher"
+    [screenshot]="Screenshot editor"
+    [lock]="Lock screen"
+    [notifications]="Notifications"
+    [bar]="Bar"
+    [idle]="Idle (dim, lock, screens off)"
+    [polkit]="Password prompts (polkit agent)"
+)
+# Jobs only one app can do at a time (both would run and fight).
+CLASH_JOBS=" notifications bar idle polkit "
+# Our app per job: the command written to the apps file.
+declare -A OURS=(
+    [terminal]="kitty"
+    [filemanager]="nautilus"
+    [launcher]="rofi -show drun"
+    [screenshot]="swappy"
+    [lock]="hyprlock"
+    [notifications]="mako"
+    [bar]="waybar"
+    [idle]="hypridle"
+    [polkit]="hyprpolkitagent"
+)
+# Other apps that do the job (program names, or paths for polkit agents).
+declare -A ALTS=(
+    [terminal]="foot alacritty wezterm ghostty konsole gnome-terminal ptyxis xfce4-terminal tilix terminator"
+    [filemanager]="thunar dolphin nemo pcmanfm pcmanfm-qt caja"
+    [launcher]="fuzzel wofi tofi walker anyrun"
+    [screenshot]="satty"
+    [lock]="swaylock gtklock"
+    [notifications]="dunst swaync fnott"
+    [bar]="hyprpanel ironbar nwg-panel eww ags quickshell"
+    [idle]="swayidle"
+    [polkit]="/usr/libexec/polkit-gnome-authentication-agent-1 /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 /usr/libexec/polkit-kde-authentication-agent-1 /usr/lib/*/libexec/polkit-kde-authentication-agent-1 /usr/libexec/polkit-mate-authentication-agent-1 /usr/lib/*/polkit-mate/polkit-mate-authentication-agent-1 lxpolkit lxqt-policykit-agent"
+)
+# How to start / run another app, where its name alone isn't enough.
+# Empty: it can't be started generically (start it from user.lua).
+declare -A ALT_CMD=(
+    [wofi]="wofi --show drun"
+    [tofi]="tofi-drun --drun-launch=true"
+    [swayidle]="swayidle -w"
+    [ags]="ags run"
+    [quickshell]="qs"
+    [eww]=""
+)
+# Dotfiles that only make sense with our app.
+declare -A JOB_STOW=( [terminal]=kitty [notifications]=mako [bar]=waybar )
+
+declare -A CHOICE=()   # job -> ours | yours | both
+declare -A APP=()      # job -> command (apps file)
+REMOVE_PKGS=()         # your packages to uninstall (with what depends on them)
+SWITCH_OFF=()          # your apps to switch off (paths)
+SKIP_PKGS=()           # our packages not installed (you keep yours)
+SKIP_STOW=()           # our dotfiles not linked
+KEPT=()                # "job: app" lines for the summary
+START_HINTS=()         # kept apps we can't start for you
+
+is_clash() { [[ "$CLASH_JOBS" == *" $1 "* ]]; }
+name_of() { local n="${1%% *}"; echo "${n##*/}"; }
+have() { [[ "$1" == /* ]] && [[ -x "$1" ]] || command -v "$1" >/dev/null 2>&1; }
+# Command to use for another app: a known one, its name if it's on PATH, else its path.
+alt_cmd() {
+    local n; n="$(name_of "$1")"
+    if [[ -n "${ALT_CMD[$n]+x}" ]]; then
+        echo "${ALT_CMD[$n]}"
+    elif command -v "$n" >/dev/null; then
+        echo "$n"
+    else
+        echo "$1"
+    fi
+}
+
+ours_present() {
+    local job="$1" pkg="${JOB_PKG[$1]:-}"
+    if [[ -n "$pkg" ]] && managed; then
+        pkg_installed "$pkg"
+    elif [[ "$job" == polkit ]]; then
+        [[ -x /usr/libexec/hyprpolkitagent || -x /usr/lib/hyprpolkitagent/hyprpolkitagent ]]
+    else
+        have "$(name_of "${OURS[$job]}")"
+    fi
+}
+
+# Installed alternatives for a job, one path per line.
+find_alts() {
+    local alt
+    # Unquoted on purpose: polkit entries are globs (/usr/lib/*/...).
+    for alt in ${ALTS[$1]}; do
+        if [[ "$alt" == /* ]]; then
+            [[ -x "$alt" ]] && echo "$alt"
+        else
+            command -v "$alt" 2>/dev/null || true
+        fi
+    done | awk '!seen[$0]++'
+}
+
+# The app saved for a job by an earlier run (apps file); fails if none.
+saved_app() {
+    [[ -r "$APPS_FILE" ]] || return 1
+    local line
+    line="$(grep -E "^[[:space:]]*$1[[:space:]]*=" "$APPS_FILE" | tail -n1)" || return 1
+    line="${line#*=}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    printf '%s\n' "${line%"${line##*[![:space:]]}"}"
+}
+
+# Add your package to the uninstall list, after checking what goes with it.
+# Returns 1 if it can't be (or shouldn't be) uninstalled.
+plan_removal() {
+    local path="$1" name pkg deps
+    name="$(name_of "$path")"
+    if ! managed; then
+        warn "Can't uninstall $name here (packages are managed only on Ubuntu and Fedora)."
+        return 1
+    fi
+    pkg="$(pkg_owner "$path")"
+    if [[ -z "$pkg" ]]; then
+        warn "$name didn't come from a package (built or copied by hand): not uninstalling it."
+        return 1
+    fi
+    local needs
+    needs="$(needed_by_ours "$pkg" | tr '\n' ' ')"
+    if [[ -n "$needs" ]]; then
+        warn "Not uninstalling $name: ${needs% } (part of yonko) needs it. It stays installed."
+        return 1
+    fi
+    deps="$(pkg_dependents "$pkg" | tr '\n' ' ')"
+    deps="${deps% }"
+    if [[ -n "$deps" ]]; then
+        warn "Uninstalling $pkg would also remove: $deps"
+        if ! can_ask || ! yes_no "Uninstall all of these? (No: keep $name installed)"; then
+            return 1
+        fi
+    fi
+    REMOVE_PKGS+=("$pkg")
+    [[ -n "$deps" ]] && REMOVE_PKGS+=($deps)
+    return 0
+}
+
+decide_job() {
+    local job="$1" ours="${OURS[$1]}" oname label="${JOB_LABEL[$1]}" saved path
+    oname="$(name_of "$ours")"
+
+    # Answered before: keep that answer (unless --reconfigure, or the app is gone).
+    if (( !RECONFIGURE )) && saved="$(saved_app "$job")"; then
+        if [[ "$saved" == "$ours" ]]; then
+            CHOICE[$job]=ours; APP[$job]="$ours"; return
+        elif [[ -z "$saved" ]] || have "${saved%% *}"; then
+            CHOICE[$job]=yours; APP[$job]="$saved"
+            KEPT+=("$label: ${saved:-(nothing: you start it yourself)}")
+            return
+        fi
+    fi
+
+    local alts=()
+    mapfile -t alts < <(find_alts "$job")
+    CHOICE[$job]=ours; APP[$job]="$ours"
+    (( ${#alts[@]} )) || return 0
+
+    local names=() p
+    for p in "${alts[@]}"; do names+=("$(name_of "$p")"); done
+    local yours="${names[*]}"; yours="${yours// / and }"
+
+    # Side-by-side jobs where you already have ours too: nothing to decide.
+    if ! is_clash "$job" && ours_present "$job"; then
+        CHOICE[$job]=both
+        return
+    fi
+
+    if ! can_ask; then
+        # Never touch your apps without asking.
+        if is_clash "$job"; then
+            CHOICE[$job]=yours; APP[$job]="$(alt_cmd "${alts[0]}")"
+            log "$label: keeping your ${names[0]} (only one can run; re-run in a terminal to choose)."
+        else
+            CHOICE[$job]=both
+        fi
+    elif is_clash "$job"; then
+        local unused="$oname is not installed"
+        ours_present "$job" && unused="$oname is not used"
+        local options=("Use ours ($oname): your $yours is switched off (you can also uninstall it)")
+        for p in "${names[@]}"; do options+=("Keep your $p: $unused"); done
+        pick 1 "$label: you have $yours. Only one can run at a time." "${options[@]}"
+        if (( PICK == 1 )); then
+            CHOICE[$job]=ours
+            for p in "${alts[@]}"; do
+                SWITCH_OFF+=("$p")
+                if managed && yes_no "Uninstall $(name_of "$p") too? (No: it stays installed, switched off)"; then
+                    plan_removal "$p" || true
+                fi
+            done
+            echo
+        else
+            CHOICE[$job]=yours; APP[$job]="$(alt_cmd "${alts[$((PICK - 2))]}")"
+        fi
+    else
+        local keep_note="$oname is not installed"
+        [[ "$job" == launcher ]] && keep_note="it opens on SUPER+Space; rofi is still installed for the menus"
+        local options=("Use ours ($oname): uninstall your $yours")
+        managed || options=("Use ours ($oname): your $yours stays installed, unused")
+        for p in "${names[@]}"; do options+=("Keep your $p: $keep_note"); done
+        options+=("Keep both: $oname is installed and used by the shortcuts; your $yours stays")
+        pick "${#options[@]}" "$label: you have $yours." "${options[@]}"
+        if (( PICK == 1 )); then
+            CHOICE[$job]=ours
+            if managed; then
+                for p in "${alts[@]}"; do plan_removal "$p" || true; done
+            fi
+        elif (( PICK == ${#options[@]} )); then
+            CHOICE[$job]=both
+        else
+            CHOICE[$job]=yours; APP[$job]="$(alt_cmd "${alts[$((PICK - 2))]}")"
+        fi
+    fi
+
+    if [[ "${CHOICE[$job]}" == yours ]]; then
+        KEPT+=("$label: ${APP[$job]:-$(name_of "${alts[0]}")}")
+        if [[ -z "${APP[$job]}" ]]; then
+            START_HINTS+=("$label: start your $(name_of "${alts[0]}") from ${USER_LUA/#$HOME/\~}")
+        fi
+    fi
+}
+
+decide_apps() {
+    local job pkg
+    for job in "${JOBS[@]}"; do
+        decide_job "$job"
+    done
+    for job in "${JOBS[@]}"; do
+        [[ "${CHOICE[$job]}" == yours ]] || continue
+        # rofi drives every menu, so it's installed even with your launcher.
+        pkg="${JOB_PKG[$job]:-}"
+        [[ -n "$pkg" && "$job" != launcher ]] && SKIP_PKGS+=("$pkg")
+        [[ -n "${JOB_STOW[$job]:-}" ]] && SKIP_STOW+=("${JOB_STOW[$job]}")
+    done
+    # One package can be the answer to two jobs: list it once.
+    if (( ${#REMOVE_PKGS[@]} )); then
+        mapfile -t REMOVE_PKGS < <(printf '%s\n' "${REMOVE_PKGS[@]}" | awk '!seen[$0]++')
+    fi
+    return 0
+}
+
+write_apps_file() {
+    local job content
+    content="# Which app yonko uses for each job. Written by install.sh from your answers;
+# read by Hyprland (modules/apps.lua) and the scripts (hypr-app).
+# Edit a line to switch apps, then reload (SUPER+SHIFT+R). Empty = nothing.
+"
+    for job in "${JOBS[@]}"; do
+        content+="$job=${APP[$job]}"$'\n'
+    done
+    (( DRY_RUN )) && return 0
+    [[ -f "$APPS_FILE" && "$(<"$APPS_FILE")"$'\n' == "$content" ]] && return 0
+    mkdir -p "$STATE_DIR"
+    printf '%s' "$content" > "$APPS_FILE"
+}
+
+# Stop one of your apps from starting, without uninstalling it: disable its
+# systemd user unit and hide its autostart entry (recorded, so uninstall turns
+# it back on), and stop it if it's running now.
+AUTOSTART_DIR="$CONFIG/autostart"
+switch_off() {
+    local path="$1" name unit f base mine
+    name="$(name_of "$path")"
+    unit="$name.service"
+    if [[ "$(systemctl --user is-enabled "$unit" 2>/dev/null)" == enabled ]]; then
+        log "Switching off $name: disabling $unit"
+        run systemctl --user disable --now "$unit"
+        record unit "$unit"
+    fi
+    for f in /etc/xdg/autostart/*.desktop "$AUTOSTART_DIR"/*.desktop; do
+        [[ -f "$f" ]] || continue
+        grep -qE "^Exec=(.*/)?$name( |$)" "$f" || continue
+        base="${f##*/}"; mine="$AUTOSTART_DIR/$base"
+        if [[ "$f" == "$AUTOSTART_DIR/"* ]]; then
+            grep -qx 'Hidden=true' "$f" && continue
+            log "Switching off $name: moving ${f/#$HOME/\~} aside"
+            run mv "$f" "$f.bak.$TS"
+            record backup "$f" "$f.bak.$TS"
+        elif [[ ! -e "$mine" ]]; then
+            log "Switching off $name: hiding its autostart entry"
+            if (( !DRY_RUN )); then
+                if [[ ! -d "$AUTOSTART_DIR" ]]; then
+                    mkdir -p "$AUTOSTART_DIR"
+                    record mkdir "$AUTOSTART_DIR"
+                fi
+                printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "$name" > "$mine"
+                record file "$mine"
+            fi
+        fi
+    done
+    if (( ${#name} <= 15 )); then
+        pgrep -x "$name" >/dev/null && run pkill -x "$name"
+    else
+        pgrep -f "$path" >/dev/null && run pkill -f "$path"
+    fi
+    return 0
+}
+
+switch_off_yours() {
+    local p
+    for p in "${SWITCH_OFF[@]}"; do switch_off "$p"; done
+}
+
+uninstall_yours() {
+    (( ${#REMOVE_PKGS[@]} )) || return 0
+    if (( DRY_RUN )); then
+        printf '   [dry-run] uninstall %s\n' "${REMOVE_PKGS[*]}"
+        return 0
+    fi
+    # Check again now that our packages are in: never take one of them (or
+    # anything you didn't agree to) along.
+    local pkg dep keep=() approved=" ${REMOVE_PKGS[*]} "
+    for pkg in "${REMOVE_PKGS[@]}"; do
+        pkg_installed "$pkg" || continue
+        for dep in $(pkg_dependents "$pkg"); do
+            if [[ "$approved" != *" $dep "* ]]; then
+                warn "Not uninstalling $pkg: $dep depends on it."
+                continue 2
+            fi
+        done
+        keep+=("$pkg")
+    done
+    REMOVE_PKGS=("${keep[@]}")
+    (( ${#REMOVE_PKGS[@]} )) || return 0
+
+    local before after gone manager="$DISTRO" ok=1
+    before="$(pkg_all)"
+    log "Uninstalling: ${REMOVE_PKGS[*]}"
+    case "$DISTRO" in
+        ubuntu) sudo apt-get remove -y "${REMOVE_PKGS[@]}" || ok=0; manager=apt ;;
+        # Keep their unused dependencies: removing only what was asked for
+        # means uninstall.sh can bring back exactly that.
+        fedora) sudo dnf remove -y --setopt=clean_requirements_on_remove=False "${REMOVE_PKGS[@]}" || ok=0; manager=dnf ;;
+    esac
+    after="$(pkg_all)"
+    gone="$(comm -23 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))"
+    for pkg in $gone; do
+        record removed "$manager" "$pkg"
+    done
+    (( ok )) || warn "Uninstalling failed; your apps stay installed (and switched off where chosen)."
+    return 0
+}
+
+# Start our background apps now if Hyprland is running (it starts them itself
+# from the next login on).
+start_apps() {
+    (( DRY_RUN )) && return 0
+    [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || return 0
+    local job name
+    for job in bar notifications idle; do
+        [[ "${CHOICE[$job]}" != yours ]] || continue
+        name="$(name_of "${OURS[$job]}")"
+        command -v "$name" >/dev/null || continue
+        pgrep -x "$name" >/dev/null || { setsid -f "$name" >/dev/null 2>&1 && log "Started $name"; }
+    done
+    if [[ "${CHOICE[polkit]}" != yours ]]; then
+        systemctl --user start hyprpolkitagent >/dev/null 2>&1 || true
+    fi
+    return 0
 }
 
 # ---------------------------------------------------------------------------
 # Text editor (default app for text files)
 # ---------------------------------------------------------------------------
 
-# Desktop entry per choice. Neovim runs in kitty through a launcher of our
-# own: Neovim's own entry asks for "a terminal", which most apps can't find.
+# Desktop entry per choice. Neovim runs in the terminal through a launcher of
+# our own: Neovim's own entry asks for "a terminal", which most apps can't find.
 NVIM_DESKTOP="${XDG_DATA_HOME:-$HOME/.local/share}/applications/yonko-nvim.desktop"
 EDITOR_MIME_TYPES=(text/plain text/markdown text/x-log)
 
@@ -185,23 +741,14 @@ choose_editor() {
 
     if [[ -z "$EDITOR_CHOICE" && -n "$saved" ]]; then
         EDITOR_CHOICE="$saved"
-    elif [[ -z "$EDITOR_CHOICE" && ! -t 0 ]]; then
-        EDITOR_CHOICE=keep   # no terminal to ask: change nothing
+    elif [[ -z "$EDITOR_CHOICE" ]] && ! can_ask; then
+        EDITOR_CHOICE=keep   # no one to ask: change nothing
     elif [[ -z "$EDITOR_CHOICE" ]]; then
-        echo "Which app should open text files (.txt, .md, logs)?"
-        echo "  1) GNOME Text Editor: small, follows the light/dark theme"
-        echo "  2) Neovim, in a kitty window"
-        echo "  3) Keep the current one"
-        while :; do
-            read -r -p "Choose [1]: " choice
-            case "${choice:-1}" in
-                1) EDITOR_CHOICE=gnome; break ;;
-                2) EDITOR_CHOICE=nvim;  break ;;
-                3) EDITOR_CHOICE=keep;  break ;;
-                *) echo "Enter 1, 2 or 3." ;;
-            esac
-        done
-        echo
+        pick 1 "Which app should open text files (.txt, .md, logs)?" \
+            "GNOME Text Editor: small, follows the light/dark theme" \
+            "Neovim, in a terminal window" \
+            "Keep the current one"
+        case "$PICK" in 1) EDITOR_CHOICE=gnome ;; 2) EDITOR_CHOICE=nvim ;; 3) EDITOR_CHOICE=keep ;; esac
     fi
 
     case "$EDITOR_CHOICE" in
@@ -220,11 +767,11 @@ write_nvim_launcher() {
     local content
     content="[Desktop Entry]
 Type=Application
-Name=Neovim (kitty)
+Name=Neovim
 GenericName=Text Editor
-Comment=Edit text files in Neovim, in a kitty window
+Comment=Edit text files in Neovim, in a terminal window
 TryExec=nvim
-Exec=kitty --class nvim -e nvim %F
+Exec=$HOME/.local/bin/hypr-term --class nvim -- nvim %F
 Icon=nvim
 Terminal=false
 NoDisplay=true
@@ -248,7 +795,7 @@ Categories=Utility;TextEditor;
 # The user's own default for a type (from mimeapps.list), empty if they have
 # none and the system default applies. That's what uninstall.sh restores.
 user_default() {
-    local list="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"
+    local list="$CONFIG/mimeapps.list"
     [[ -f "$list" ]] || return 0
     awk -v key="$1=" '
         /^\[/ { section = $0; next }
@@ -275,7 +822,7 @@ set_default_editor() {
         run xdg-mime default "$desktop" "$type"
         record mime "$type" "$previous"
     done
-    log "Text files open in: $([[ "$EDITOR_CHOICE" == nvim ]] && echo "Neovim (kitty)" || echo "GNOME Text Editor")"
+    log "Text files open in: $([[ "$EDITOR_CHOICE" == nvim ]] && echo "Neovim" || echo "GNOME Text Editor")"
 }
 
 # ---------------------------------------------------------------------------
@@ -283,26 +830,18 @@ set_default_editor() {
 # ---------------------------------------------------------------------------
 
 choose_monitor() {
-    local saved="" choice
+    local saved=""
     [[ -r "$MONITOR_FILE" ]] && saved="$(<"$MONITOR_FILE")"
 
     if [[ -z "$MONITOR_CHOICE" && -n "$saved" ]]; then
         MONITOR_CHOICE="$saved"
-    elif [[ -z "$MONITOR_CHOICE" && ! -t 0 ]]; then
-        return 0   # no terminal to ask: install nothing; hypr-monitor uses what's there
+    elif [[ -z "$MONITOR_CHOICE" ]] && ! can_ask; then
+        return 0   # no one to ask: install nothing; hypr-monitor uses what's there
     elif [[ -z "$MONITOR_CHOICE" ]]; then
-        echo "Which system monitor should the Waybar CPU / RAM click open?"
-        echo "  1) btop: graphs for CPU, memory, disks, network; follows the theme"
-        echo "  2) htop: the classic process list"
-        while :; do
-            read -r -p "Choose [1]: " choice
-            case "${choice:-1}" in
-                1) MONITOR_CHOICE=btop; break ;;
-                2) MONITOR_CHOICE=htop; break ;;
-                *) echo "Enter 1 or 2." ;;
-            esac
-        done
-        echo
+        pick 1 "Which system monitor should the Waybar CPU / RAM click open?" \
+            "btop: graphs for CPU, memory, disks, network; follows the theme" \
+            "htop: the classic process list"
+        case "$PICK" in 1) MONITOR_CHOICE=btop ;; 2) MONITOR_CHOICE=htop ;; esac
     fi
 
     case "$MONITOR_CHOICE" in
@@ -317,120 +856,72 @@ choose_monitor() {
 }
 
 # ---------------------------------------------------------------------------
-# Packages
+# Packages: the plan
 # ---------------------------------------------------------------------------
 
-# Read packages.<distro>.txt into the array named by $2.
-read_package_list() {
-    local -n _out="$2"
-    local pkg
-    while IFS= read -r pkg; do
-        pkg="${pkg%%#*}"; pkg="${pkg//[[:space:]]/}"
-        [[ -n "$pkg" ]] && _out+=("$pkg")
-    done < "$REPO/packages.$1.txt"
-}
+INSTALL=()       # missing and available: will be installed
+UNAVAILABLE=()   # missing, but no enabled repo has it
+PRESENT=0        # already installed (count)
 
-install_packages_ubuntu() {
-    local ppa="ppa:cppiber/hyprland" ppa_match="cppiber/hyprland"
-    command -v apt-get >/dev/null || die "apt-get not found. Is this really Ubuntu? Re-run with --distro none to skip packages."
-
-    local wanted=() missing=() pkg
-    read_package_list ubuntu wanted
-    wanted+=("${EXTRA_PACKAGES[@]}")
-
+plan_packages() {
+    managed || return 0
+    local wanted=() missing=() pkg avail
+    for pkg in "${PKG_LIST[@]}" "${EXTRA_PACKAGES[@]}"; do
+        [[ " ${SKIP_PKGS[*]} " == *" $pkg "* ]] && continue
+        [[ " ${wanted[*]} " == *" $pkg "* ]] && continue
+        wanted+=("$pkg")
+    done
     for pkg in "${wanted[@]}"; do
-        dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" \
-            || missing+=("$pkg")
-    done
-
-    if (( ${#missing[@]} == 0 )); then
-        log "All ${#wanted[@]} packages already installed."
-        return
-    fi
-    log "Missing packages: ${missing[*]}"
-
-    # Hyprland on Ubuntu comes from a PPA.
-    if ! grep -rqs "$ppa_match" /etc/apt/sources.list /etc/apt/sources.list.d/; then
-        log "Adding $ppa"
-        if ! command -v add-apt-repository >/dev/null; then
-            run sudo apt-get install -y software-properties-common
-            record apt software-properties-common
+        if pkg_installed "$pkg"; then
+            PRESENT=$((PRESENT + 1))
+        else
+            missing+=("$pkg")
         fi
-        run sudo add-apt-repository -y "$ppa"
-        record ppa "$ppa"
-    fi
-
-    run sudo apt-get update
-    run sudo apt-get install -y "${missing[@]}"
+    done
+    (( ${#missing[@]} )) || return 0
+    avail=" $(pkg_available "${missing[@]}" | tr '\n' ' ') "
     for pkg in "${missing[@]}"; do
-        record apt "$pkg"
-    done
-}
-
-install_packages_fedora() {
-    # Hyprland isn't in Fedora's own repos; this COPR tracks its releases.
-    local copr="sdegler/hyprland"
-    local copr_file="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:${copr%%/*}:${copr#*/}.repo"
-    command -v dnf >/dev/null || die "dnf not found. Is this really Fedora? Re-run with --distro none to skip packages."
-    command -v rpm >/dev/null || die "rpm not found. Is this really Fedora? Re-run with --distro none to skip packages."
-
-    local wanted=() missing=() pkg
-    read_package_list fedora wanted
-    wanted+=("${EXTRA_PACKAGES[@]}")
-
-    for pkg in "${wanted[@]}"; do
-        rpm -q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-    done
-
-    if (( ${#missing[@]} == 0 )); then
-        log "All ${#wanted[@]} packages already installed."
-        return
-    fi
-    log "Missing packages: ${missing[*]}"
-
-    if ! grep -qs '^enabled=1' "$copr_file"; then
-        log "Enabling COPR $copr"
-        # `dnf copr` is a plugin: dnf5-plugins on dnf5 (Fedora 41+), else dnf-plugins-core.
-        if ! dnf copr --help >/dev/null 2>&1; then
-            local plugins=dnf-plugins-core
-            dnf --version 2>/dev/null | grep -qi dnf5 && plugins=dnf5-plugins
-            if ! rpm -q "$plugins" >/dev/null 2>&1; then
-                run sudo dnf install -y "$plugins"
-                record dnf "$plugins"
-            fi
+        if [[ "$avail" == *" $pkg "* ]]; then
+            INSTALL+=("$pkg")
+        else
+            UNAVAILABLE+=("$pkg")
         fi
-        run sudo dnf copr enable -y "$copr"
-        record copr "$copr"
-    fi
-
-    run sudo dnf install -y "${missing[@]}"
-    for pkg in "${missing[@]}"; do
-        record dnf "$pkg"
     done
 }
 
 install_packages() {
-    [[ "$DISTRO" == none ]] && { log "Skipping packages."; return; }
-    if ! is_supported "$DISTRO"; then
-        warn "$DISTRO isn't supported yet: skipping packages."
-        warn "Install the packages listed in packages.fedora.txt (names may differ) yourself."
-        return
+    (( ${#INSTALL[@]} )) || return 0
+    log "Installing: ${INSTALL[*]}"
+    local pkg
+    if (( DRY_RUN )); then
+        printf '   [dry-run] install %s\n' "${INSTALL[*]}"
+        return 0
     fi
-    log "Installing packages for: $DISTRO"
-    "install_packages_$DISTRO"
+    case "$DISTRO" in
+        ubuntu) sudo apt-get install -y "${INSTALL[@]}" ;;
+        fedora) sudo dnf install -y "${INSTALL[@]}" ;;
+    esac
+    for pkg in "${INSTALL[@]}"; do
+        case "$DISTRO" in
+            ubuntu) record apt "$pkg" ;;
+            fedora) record dnf "$pkg" ;;
+        esac
+    done
 }
 
 # ---------------------------------------------------------------------------
 # Fonts
 # ---------------------------------------------------------------------------
 
+font_missing() {
+    ! { command -v fc-list >/dev/null && [[ -n "$(fc-list "$NERD_FONT" family 2>/dev/null)" ]]; }
+}
+
 install_fonts() {
     local dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/FantasqueSansMono" tmp tool existed=0
-    if command -v fc-list >/dev/null && [[ -n "$(fc-list "$NERD_FONT" family 2>/dev/null)" ]]; then
-        return 0
-    fi
+    font_missing || return 0
     for tool in curl tar xz; do
-        if ! command -v "$tool" >/dev/null; then
+        if ! command -v "$tool" >/dev/null && (( !DRY_RUN )); then
             warn "Can't download the Nerd Font ($tool is missing): icons will show as boxes."
             warn "Install $tool, then re-run ./install.sh (or install \"$NERD_FONT\" yourself)."
             return 0
@@ -469,23 +960,76 @@ install_fonts() {
 # ---------------------------------------------------------------------------
 
 PENDING=0
+UNSTOW=()   # our dotfiles linked by an earlier run that you now replace with yours
 
-# Move aside any real file (or foreign symlink) where a package wants a link.
-backup_conflicts() {
+# Files (or foreign symlinks) sitting where a package wants a link.
+conflicts() {
     local pkg="$1" src rel target
     while IFS= read -r -d '' src; do
         rel="${src#"$REPO/$pkg/"}"
         target="$HOME/$rel"
-
         # Nothing there, or already resolves to this repo file: fine.
         [[ -e "$target" || -L "$target" ]] || continue
         [[ "$(readlink -f "$target")" == "$(readlink -f "$src")" ]] && continue
+        printf '%s\n' "$target"
+    done < <(find "$REPO/$pkg" \( -type f -o -type l \) -print0)
+}
 
+# True if any file of the package is linked from $HOME (an earlier run).
+is_linked() {
+    local pkg="$1" src
+    while IFS= read -r -d '' src; do
+        [[ "$(readlink -f "$HOME/${src#"$REPO/$1/"}" 2>/dev/null)" == "$(readlink -f "$src")" ]] && return 0
+    done < <(find "$REPO/$pkg" -type f -print0)
+    return 1
+}
+
+plan_links() {
+    if (( ${#STOW_PACKAGES[@]} == 0 )); then
+        local d
+        for d in "$REPO"/*/; do
+            STOW_PACKAGES+=("$(basename "$d")")
+        done
+    fi
+
+    # Dotfiles for apps you keep yours for aren't linked (and unlinked if an
+    # earlier run linked them).
+    local kept=() p
+    for p in "${STOW_PACKAGES[@]}"; do
+        if [[ " ${SKIP_STOW[*]} " == *" $p "* ]]; then
+            is_linked "$p" && UNSTOW+=("$p")
+        else
+            kept+=("$p")
+        fi
+    done
+    STOW_PACKAGES=("${kept[@]}")
+
+    # The prompt theme lives inside oh-my-zsh's folder. Linking it first would
+    # create ~/.oh-my-zsh, and the oh-my-zsh installer refuses to run when that
+    # folder exists. So skip it until oh-my-zsh is installed.
+    if [[ " ${STOW_PACKAGES[*]} " == *" zsh "* && ! -f "$OMZ_DIR/oh-my-zsh.sh" ]]; then
+        kept=()
+        for p in "${STOW_PACKAGES[@]}"; do
+            [[ "$p" == zsh ]] || kept+=("$p")
+        done
+        STOW_PACKAGES=("${kept[@]}")
+        ZSH_SKIPPED=1
+    fi
+
+    for p in "${STOW_PACKAGES[@]}"; do
+        [[ -d "$REPO/$p" ]] || die "No such package: $p"
+    done
+}
+
+# Move aside any real file (or foreign symlink) where a package wants a link.
+backup_conflicts() {
+    local target
+    while IFS= read -r target; do
         warn "Backing up $target -> $target.bak.$TS"
         run mv "$target" "$target.bak.$TS"
         record backup "$target" "$target.bak.$TS"
         PENDING=$((PENDING + 1))
-    done < <(find "$REPO/$pkg" \( -type f -o -type l \) -print0)
+    done < <(conflicts "$1")
 }
 
 # Create the first two directory levels (e.g. ~/.config and ~/.config/hypr) as
@@ -519,6 +1063,70 @@ prune_stale_links() {
              find "$HOME/.oh-my-zsh/custom" -maxdepth 2 -xtype l -print0 2>/dev/null)
 }
 
+link_dotfiles() {
+    local have_stow=1 pkg
+    command -v stow >/dev/null || have_stow=0
+    (( have_stow || DRY_RUN )) \
+        || die "stow is not installed. Install it with your package manager, then re-run."
+
+    if (( ${#UNSTOW[@]} )); then
+        log "Unlinking (you keep your own app): ${UNSTOW[*]}"
+        run stow --delete --dir "$REPO" --target "$HOME" "${UNSTOW[@]}"
+    fi
+
+    (( ZSH_SKIPPED )) && log "Not linking zsh yet: oh-my-zsh isn't installed (steps at the end)."
+    (( ${#STOW_PACKAGES[@]} )) || return 0
+
+    prune_stale_links
+    for pkg in "${STOW_PACKAGES[@]}"; do
+        backup_conflicts "$pkg"
+        make_parent_dirs "$pkg"
+    done
+
+    log "Linking: ${STOW_PACKAGES[*]}"
+    if (( DRY_RUN )); then
+        printf '   [dry-run] stow --restow --dir %s --target %s %s\n' "$REPO" "$HOME" "${STOW_PACKAGES[*]}"
+    else
+        stow --restow --dir "$REPO" --target "$HOME" "${STOW_PACKAGES[@]}"
+        for pkg in "${STOW_PACKAGES[@]}"; do
+            record link "$pkg"
+        done
+    fi
+}
+
+# Your own Hyprland settings: created once, never overwritten.
+USER_LUA_CONTENT='-- Your own Hyprland settings. Loaded last, after all of yonko'"'"'s modules,
+-- so anything here wins. install.sh created this file once and never
+-- overwrites it, and hypr-update leaves it alone. ./uninstall.sh removes it
+-- only if you never changed it.
+--
+-- Uncomment and edit; reload with SUPER+SHIFT+R. More: https://wiki.hypr.land
+--
+-- Monitors (`hyprctl monitors` lists their names):
+-- hl.monitor({ output = "eDP-1", mode = "1920x1080@60", position = "0x0", scale = "1" })
+--
+-- Keyboard layouts (Alt+Shift switches):
+-- hl.config({ input = { kb_layout = "us,de", kb_options = "grp:alt_shift_toggle" } })
+--
+-- Start an app with Hyprland:
+-- hl.on("hyprland.start", function () hl.exec_cmd("nm-applet") end)
+--
+-- An extra shortcut:
+-- hl.bind("SUPER + B", hl.dsp.exec_cmd("firefox"), { description = "Apps: Browser" })
+'
+
+create_user_lua() {
+    [[ " ${STOW_PACKAGES[*]} " == *" hypr "* ]] || return 0
+    [[ -e "$USER_LUA" || -L "$USER_LUA" ]] && return 0
+    if (( DRY_RUN )); then
+        printf '   [dry-run] create %s\n' "$USER_LUA"
+        return 0
+    fi
+    printf '%s' "$USER_LUA_CONTENT" > "$USER_LUA"
+    record userfile "$USER_LUA" "$(sha256sum "$USER_LUA" | cut -d' ' -f1)"
+    log "Created ${USER_LUA/#$HOME/\~} for your own settings."
+}
+
 # Render the active theme's colors for kitty, Waybar, rofi, hyprlock, mako and
 # GTK (files the linked configs include). Uses the repo copy of the themes, so
 # it works on the first install too.
@@ -527,7 +1135,7 @@ generate_theme() {
     [[ -x "$theme" && -d "$REPO/hypr/.config/hypr/themes" ]] || return 0
     # GTK reads its colors from ~/.config/gtk-4.0/gtk.css; no package creates
     # that folder, so make it (recorded, so uninstall removes it again).
-    local gtk_dir="$HOME/.config/gtk-4.0"
+    local gtk_dir="$CONFIG/gtk-4.0"
     if [[ ! -d "$gtk_dir" ]]; then
         run mkdir -p "$gtk_dir"
         record mkdir "$gtk_dir"
@@ -540,58 +1148,62 @@ generate_theme() {
         && log "Theme: $("$theme")" || warn "Generating theme colors failed (run: hypr-theme apply)"
 }
 
-link_dotfiles() {
-    local have_stow=1
-    command -v stow >/dev/null || have_stow=0
-    (( have_stow || DRY_RUN )) \
-        || die "stow is not installed. Install it with your package manager, then re-run."
+# ---------------------------------------------------------------------------
+# The plan: show it, confirm it
+# ---------------------------------------------------------------------------
 
-    if (( ${#STOW_PACKAGES[@]} == 0 )); then
-        local d
-        for d in "$REPO"/*/; do
-            STOW_PACKAGES+=("$(basename "$d")")
-        done
-    fi
+# Print a labelled, wrapped list. Usage: section "Title" item...
+section() {
+    local title="$1"; shift
+    (( $# )) || return 0
+    printf '\n   \033[1m%s\033[0m\n' "$title"
+    printf '%s\n' "$*" | fold -s -w 72 | sed 's/^/     /'
+}
 
-    # The prompt theme lives inside oh-my-zsh's folder. Linking it first would
-    # create ~/.oh-my-zsh, and the oh-my-zsh installer refuses to run when that
-    # folder exists. So skip it until oh-my-zsh is installed.
-    if [[ " ${STOW_PACKAGES[*]} " == *" zsh "* && ! -f "$OMZ_DIR/oh-my-zsh.sh" ]]; then
-        log "Not linking zsh yet: oh-my-zsh isn't installed (steps at the end)."
-        local kept=() p
-        for p in "${STOW_PACKAGES[@]}"; do
-            [[ "$p" == zsh ]] || kept+=("$p")
-        done
-        STOW_PACKAGES=("${kept[@]}")
-        ZSH_SKIPPED=1
-        (( ${#STOW_PACKAGES[@]} )) || return 0
-    fi
-
-    prune_stale_links
-
-    local pkg
-    for pkg in "${STOW_PACKAGES[@]}"; do
-        [[ -d "$REPO/$pkg" ]] || die "No such package: $pkg"
-        backup_conflicts "$pkg"
-        make_parent_dirs "$pkg"
+show_plan() {
+    local backups=() p t changes=0
+    for p in "${STOW_PACKAGES[@]}"; do
+        while IFS= read -r t; do backups+=("${t/#$HOME/\~}"); done < <(conflicts "$p")
     done
+    local offs=()
+    for p in "${SWITCH_OFF[@]}"; do offs+=("$(name_of "$p")"); done
 
-    log "Linking: ${STOW_PACKAGES[*]}"
-    if (( DRY_RUN && (PENDING || !have_stow) )); then
-        printf '   [dry-run] stow --restow --dir %s --target %s %s\n' "$REPO" "$HOME" "${STOW_PACKAGES[*]}"
-        if (( have_stow )); then
-            printf '   [dry-run] (link preview skipped: it needs the backups/folders above to exist first)\n'
-        else
-            printf '   [dry-run] (link preview skipped: stow is not installed yet)\n'
-        fi
-    elif (( DRY_RUN )); then
-        stow --no --verbose --restow --dir "$REPO" --target "$HOME" "${STOW_PACKAGES[@]}" 2>&1 \
-            | sed 's/^/   [dry-run] /' || true
-    else
-        stow --restow --dir "$REPO" --target "$HOME" "${STOW_PACKAGES[@]}"
-        for pkg in "${STOW_PACKAGES[@]}"; do
-            record link "$pkg"
-        done
+    echo
+    log "The plan:"
+    section "Install (${#INSTALL[@]}):" "${INSTALL[@]}"
+    if (( ${#UNAVAILABLE[@]} )); then
+        section "Not in your package repos, skipped (${#UNAVAILABLE[@]}); install these yourself:" "${UNAVAILABLE[@]}"
+    fi
+    (( PRESENT )) && section "Already installed:" "$PRESENT packages, left as they are"
+    if (( ${#KEPT[@]} )); then
+        printf '\n   \033[1m%s\033[0m\n' "Your apps, kept (ours skipped):"
+        printf '     %s\n' "${KEPT[@]}"
+    fi
+    section "Switch off (stays installed; turned back on by ./uninstall.sh):" "${offs[@]}"
+    section "Uninstall (reinstalled by ./uninstall.sh):" "${REMOVE_PKGS[@]}"
+    (( ${#UNSTOW[@]} )) && section "Unlink (you now use your own app):" "${UNSTOW[@]}"
+    if (( ${#backups[@]} )); then
+        printf '\n   \033[1m%s\033[0m\n' "Move aside as <file>.bak.$TS (put back by ./uninstall.sh):"
+        printf '     %s\n' "${backups[@]}"
+    fi
+    section "Link dotfiles:" "${STOW_PACKAGES[@]}"
+    font_missing && section "Download:" "$NERD_FONT (icons)"
+    [[ " ${STOW_PACKAGES[*]} " == *" hypr "* && ! -e "$USER_LUA" ]] \
+        && section "Create:" "${USER_LUA/#$HOME/\~} (your own settings; never overwritten)"
+    echo
+
+    changes=$(( ${#INSTALL[@]} + ${#SWITCH_OFF[@]} + ${#REMOVE_PKGS[@]} + ${#backups[@]} + ${#UNSTOW[@]} ))
+    if (( DRY_RUN )); then
+        log "Dry run: nothing was changed."
+        exit 0
+    fi
+    # Nothing that touches what you already have (e.g. a routine update): go ahead.
+    (( changes )) || return 0
+    if can_ask; then
+        local answer
+        read -r -p "Go ahead? [Y/n] " answer
+        [[ -z "$answer" || "$answer" == [yY]* ]] || die "Cancelled: nothing was changed."
+        echo
     fi
 }
 
@@ -639,6 +1251,20 @@ suggest_prompt() {
     done
 }
 
+# Kept apps that need starting by hand, and settings that were in the old config.
+suggest_user_lua() {
+    local hint
+    for hint in "${START_HINTS[@]}"; do
+        warn "$hint"
+    done
+    # This run moved your Hyprland config aside: point at it.
+    local bak="$CONFIG/hypr/hyprland.lua.bak.$TS"
+    [[ -e "$bak" ]] || return 0
+    echo
+    log "Your previous Hyprland config is saved as ${bak/#$HOME/\~}."
+    log "Copy what you want to keep (monitors, keyboard layout, apps) into ${USER_LUA/#$HOME/\~}."
+}
+
 # ---------------------------------------------------------------------------
 # First start
 # ---------------------------------------------------------------------------
@@ -658,15 +1284,28 @@ suggest_session() {
 }
 
 (( DRY_RUN )) && log "Dry run: nothing will be changed."
+check_hyprland
 choose_distro
+load_package_list
 choose_editor
 choose_monitor
+decide_apps
+plan_packages
+plan_links
+show_plan
+
 install_packages
 install_fonts
 link_dotfiles
+create_user_lua
+write_apps_file
+switch_off_yours
+uninstall_yours
 generate_theme
 set_default_editor
-(( DRY_RUN )) || reload_hyprland
+start_apps
+reload_hyprland
+suggest_user_lua
 suggest_prompt
 suggest_session
 log "Done."

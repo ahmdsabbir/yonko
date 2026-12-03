@@ -1,34 +1,77 @@
 #!/usr/bin/env bash
-# Notification controls (mako), shared by the Waybar bell and keybinds.
+# Notification controls, shared by the Waybar bell and keybinds. Works with
+# the notification app chosen at install (hypr-app notifications): mako,
+# or your own dunst or swaync.
 #
 # Usage: hypr-notify dnd          toggle do-not-disturb      (SUPER+ALT+N, bell click)
 #        hypr-notify dismiss      dismiss the newest          (SUPER+N)
 #        hypr-notify dismiss-all  dismiss all                 (SUPER+SHIFT+N, bell right-click)
-#        hypr-notify restore      bring back the last one     (SUPER+CTRL+N, bell middle-click)
-#        hypr-notify status       Waybar JSON for the bell
+#        hypr-notify restore      bring back the last one     (SUPER+CTRL+N, bell middle-click;
+#                                 swaync: opens its panel)
+#        hypr-notify status       Waybar JSON for the bell (nothing = bell hidden)
 
 set -uo pipefail
 
-command -v makoctl >/dev/null || { echo "mako is not installed (see packages.*.txt)" >&2; exit 1; }
+daemon="$("$(dirname "$(readlink -f "$0")")/hypr-app" -n notifications 2>/dev/null || echo mako)"
+case "$daemon" in
+    mako)   ctl=makoctl ;;
+    dunst)  ctl=dunstctl ;;
+    swaync) ctl=swaync-client ;;
+    *)      ctl="" ;;
+esac
 
 refresh_bar() { pkill -RTMIN+9 -x waybar 2>/dev/null || true; }
-dnd_on()      { makoctl mode 2>/dev/null | grep -qx do-not-disturb; }
+
+if [[ -z "$ctl" ]] || ! command -v "$ctl" >/dev/null; then
+    [[ "${1:-}" == status ]] && exit 0   # no bell
+    echo "hypr-notify: no controls for notification app '$daemon' (mako, dunst and swaync are supported)" >&2
+    exit 1
+fi
+
+dnd_on() {
+    case "$daemon" in
+        mako)   makoctl mode 2>/dev/null | grep -qx do-not-disturb ;;
+        dunst)  [[ "$(dunstctl is-paused 2>/dev/null)" == true ]] ;;
+        swaync) [[ "$(swaync-client -D -sw 2>/dev/null)" == true ]] ;;
+    esac
+}
 
 case "${1:-}" in
     dnd)
-        makoctl mode -t do-not-disturb >/dev/null
+        case "$daemon" in
+            mako)   makoctl mode -t do-not-disturb >/dev/null ;;
+            dunst)  dunstctl set-paused toggle ;;
+            swaync) swaync-client -d -sw >/dev/null ;;
+        esac
         refresh_bar
         ;;
-    dismiss)     makoctl dismiss ;;
-    dismiss-all) makoctl dismiss --all ;;
-    restore)     makoctl restore ;;
+    dismiss)
+        case "$daemon" in
+            mako)   makoctl dismiss ;;
+            dunst)  dunstctl close ;;
+            swaync) swaync-client --close-latest -sw >/dev/null ;;
+        esac ;;
+    dismiss-all)
+        case "$daemon" in
+            mako)   makoctl dismiss --all ;;
+            dunst)  dunstctl close-all ;;
+            swaync) swaync-client -C -sw >/dev/null ;;
+        esac ;;
+    restore)
+        case "$daemon" in
+            mako)   makoctl restore ;;
+            dunst)  dunstctl history-pop ;;
+            swaync) swaync-client -t -sw >/dev/null ;;
+        esac ;;
     status)
+        last="middle-click: show last"
+        [[ "$daemon" == swaync ]] && last="middle-click: open panel"
         if dnd_on; then
-            printf '{"text": "󰂛", "class": "dnd", "tooltip": "Do not disturb (critical notifications still show)\\nclick: turn off · right-click: dismiss all · middle-click: show last"}\n'
+            printf '{"text": "󰂛", "class": "dnd", "tooltip": "Do not disturb (critical notifications still show)\\nclick: turn off · right-click: dismiss all · %s"}\n' "$last"
         else
-            printf '{"text": "󰂚", "class": "normal", "tooltip": "Notifications\\nclick: do not disturb · right-click: dismiss all · middle-click: show last"}\n'
+            printf '{"text": "󰂚", "class": "normal", "tooltip": "Notifications\\nclick: do not disturb · right-click: dismiss all · %s"}\n' "$last"
         fi
         ;;
-    -h|--help|"") sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help|"") sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) echo "Unknown action: $1 (see --help)" >&2; exit 2 ;;
 esac

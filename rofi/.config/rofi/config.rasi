@@ -6,7 +6,7 @@
 configuration {
     modi:                "drun,run";
     show-icons:          true;
-    terminal:            "kitty";
+    terminal:            "hypr-term";   /* the chosen terminal (hypr-app); ~/.local/bin is on PATH (env.lua) */
 
     /* Apps: name only; most-used first (rofi keeps launch history). */
     drun-display-format: "{name}";

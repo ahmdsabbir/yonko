@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Open the chosen terminal (hypr-app terminal), optionally running a command
+# in a window with its own class (so rules.lua can float it).
+#
+# Usage: hypr-term [--class NAME] [-- command args...]   (-e works like --)
+#
+# Knows how kitty, foot, alacritty, wezterm, ghostty, konsole, gnome-terminal,
+# ptyxis, xfce4-terminal, tilix and terminator take a command. Others get
+# "-e command". Terminals that can't set a class (konsole, gnome-terminal,
+# ptyxis, tilix, terminator, ghostty) open as normal tiled windows.
+
+set -uo pipefail
+
+class=""
+while (( $# )); do
+    case "$1" in
+        --class)   class="${2:-}"; shift 2 ;;
+        --class=*) class="${1#*=}"; shift ;;
+        --|-e)     shift; break ;;   # -e: how rofi (and most apps) pass the command
+        -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *)         break ;;
+    esac
+done
+cmd=("$@")
+
+HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+term="$("$HERE/hypr-app" -n terminal 2>/dev/null || echo kitty)"
+command -v "$term" >/dev/null || term=kitty
+if ! command -v "$term" >/dev/null; then
+    notify-send -a hypr-term "No terminal found" "Install kitty, or set terminal= in ~/.local/state/yonko/apps." 2>/dev/null
+    exit 1
+fi
+
+args=()
+case "$term" in
+    kitty)
+        [[ -n "$class" ]] && args+=(--class "$class")
+        (( ${#cmd[@]} )) && args+=(-e "${cmd[@]}") ;;
+    foot)
+        [[ -n "$class" ]] && args+=(--app-id "$class")
+        args+=("${cmd[@]}") ;;
+    alacritty)
+        [[ -n "$class" ]] && args+=(--class "$class")
+        (( ${#cmd[@]} )) && args+=(-e "${cmd[@]}") ;;
+    wezterm)
+        args+=(start)
+        [[ -n "$class" ]] && args+=(--class "$class")
+        (( ${#cmd[@]} )) && args+=(-- "${cmd[@]}") ;;
+    gnome-terminal|ptyxis)
+        (( ${#cmd[@]} )) && args+=(-- "${cmd[@]}") ;;
+    xfce4-terminal|terminator)
+        (( ${#cmd[@]} )) && args+=(-x "${cmd[@]}") ;;
+    *)  # konsole, ghostty, tilix, xterm, ...
+        (( ${#cmd[@]} )) && args+=(-e "${cmd[@]}") ;;
+esac
+
+exec "$term" "${args[@]}"

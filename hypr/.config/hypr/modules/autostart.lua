@@ -1,22 +1,41 @@
 -- See https://wiki.hypr.land/configuring/core/autostart/
 -- Runs once when Hyprland starts (not on reload).
+-- The bar, notifications, idle and password-prompt apps are the ones chosen
+-- at install (modules/apps.lua): yonko's own, or yours if you kept them.
 
 local theme = require("modules.theme")
+local apps  = require("modules.apps")
+
+-- Start a background app once: skip it if it's already running (e.g. started
+-- by its own systemd unit), and skip jobs set to nothing.
+local function start_once(job)
+    local cmd, name = apps[job], apps.name(job)
+    if cmd == "" or name == "" then return end
+    -- pgrep -x only sees the first 15 characters of a process name.
+    local check = #name <= 15 and ("pgrep -x " .. name) or ("pgrep -f " .. name)
+    hl.exec_cmd(check .. " >/dev/null || " .. cmd)
+end
 
 hl.on("hyprland.start", function ()
     -- GTK/libadwaita apps follow the system color scheme; match the theme.
     -- (Shared with the GNOME session, which uses the same setting.)
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme " .. theme.color_scheme)
 
-    hl.exec_cmd("waybar")
+    start_once("bar")
 
-    -- Password prompts for apps (mounting drives, admin actions). Does nothing
-    -- if hyprpolkitagent isn't installed.
-    hl.exec_cmd("systemctl --user start hyprpolkitagent")
+    -- Started here rather than on first use, so it, and not another installed
+    -- notification daemon, receives notifications.
+    start_once("notifications")
 
-    -- Idle: dim, lock, screens off (hypridle.conf). Guard against a second
-    -- copy in case its systemd unit is ever started too.
-    hl.exec_cmd("pgrep -x hypridle >/dev/null || hypridle")
+    -- Password prompts for apps (mounting drives, admin actions).
+    if apps.polkit == "hyprpolkitagent" then
+        hl.exec_cmd("systemctl --user start hyprpolkitagent")
+    else
+        start_once("polkit")
+    end
+
+    -- Idle: dim, lock, screens off (hypridle.conf).
+    start_once("idle")
 
     -- Record clipboard history for SUPER+SHIFT+V (needs wl-clipboard + cliphist).
     hl.exec_cmd("command -v cliphist >/dev/null && wl-paste --type text  --watch cliphist store")

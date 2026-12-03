@@ -19,6 +19,8 @@
 # gets its colors too, but only if ~/.zshrc uses it; open shells switch at
 # their next prompt. btop gets a theme only if it's the chosen system monitor
 # (install.sh --monitor btop); an open btop switches when reopened.
+# kitty, Waybar, mako and hyprlock colors are only written when that app is
+# the one chosen for its job (hypr-app); with your own app kept, it's skipped.
 
 set -uo pipefail
 
@@ -42,6 +44,21 @@ ZSH_OUT="$CFG/yonko-zsh/colors.zsh"
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
 BTOP_DIR="$CFG/btop"
 BTOP_OUT="$BTOP_DIR/themes/yonko.theme"
+
+# Template -> the job whose app must be ours for it to be generated.
+declare -A TEMPLATE_JOB=(
+    [kitty.conf]="terminal:kitty"
+    [waybar.css]="bar:waybar"
+    [mako]="notifications:mako"
+    [hyprlock.conf]="lock:hyprlock"
+)
+
+# True if the app this template themes is the one in use (hypr-app).
+in_use() {
+    local spec="${TEMPLATE_JOB[$1]:-}"
+    [[ -z "$spec" ]] && return 0
+    [[ "$("$HERE/hypr-app" -n "${spec%%:*}" 2>/dev/null || echo "${spec#*:}")" == "${spec#*:}" ]]
+}
 
 # True if ~/.zshrc selects the yonko-zsh prompt (ZSH_THEME="yonko-zsh").
 uses_yonko_zsh() {
@@ -78,7 +95,14 @@ remove_btop_theme() {
     [[ -f "$BTOP_OUT" && ! -L "$BTOP_OUT" ]] || return 0
     rm -f "$BTOP_OUT"
     rmdir "$(dirname "$BTOP_OUT")" 2>/dev/null || true
-    [[ -f "$BTOP_DIR/btop.conf" ]] && sed -i 's|^color_theme = "yonko"$|color_theme = "Default"|' "$BTOP_DIR/btop.conf"
+    local conf="$BTOP_DIR/btop.conf"
+    if [[ -f "$conf" && "$(<"$conf")" == $'color_theme = "yonko"\ntheme_background = False' ]]; then
+        # Only the two lines select_btop_theme wrote (btop never ran): ours.
+        rm -f "$conf"
+        rmdir "$BTOP_DIR" 2>/dev/null || true
+    elif [[ -f "$conf" ]]; then
+        sed -i 's|^color_theme = "yonko"$|color_theme = "Default"|' "$conf"
+    fi
     return 0
 }
 
@@ -154,10 +178,14 @@ generate() {
 
     # Render everything first; write only if all templates succeeded, so a
     # mistake never leaves apps half switched.
-    local -a dests=() outputs=()
+    local -a dests=() outputs=() unused=()
     load_palette "$name"
     for t in "${TARGETS[@]}"; do
         tpl="${t%%:*}"; dest="${t#*:}"
+        if ! in_use "$tpl"; then
+            unused+=("$dest")
+            continue
+        fi
         content="$(render "$THEMES/templates/$tpl")" || exit 1
         if [[ "$tpl" == kitty.conf && -f "$THEMES/$name.kitty-extra" ]]; then
             content+=$'\n'"$(<"$THEMES/$name.kitty-extra")"
@@ -179,6 +207,10 @@ generate() {
     fi
 
     write_file "$GTK_OUT" "$gtk"
+    # Apps not in use: remove colors generated while they were.
+    for f in "${unused[@]}"; do
+        [[ -f "$f" && ! -L "$f" ]] && rm -f "$f"
+    done
     local i
     for i in "${!dests[@]}"; do
         write_file "${dests[$i]}" "${outputs[$i]}"
