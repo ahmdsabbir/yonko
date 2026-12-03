@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Install packages and symlink these dotfiles into $HOME with GNU Stow.
 #
-# Usage: ./install.sh [--dry-run] [--distro NAME] [--no-packages] [package ...]
+# Usage: ./install.sh [--dry-run] [--distro NAME] [--editor NAME] [--no-packages] [package ...]
 #
 #   --dry-run       Show what would happen, change nothing.
 #   --distro NAME   ubuntu | arch | fedora | none | auto (detected, else none).
 #                   Skips the distro menu.
+#   --editor NAME   gnome | nvim | keep: default app for text files. Asked on
+#                   the first install, then remembered.
 #   --no-packages   Same as --distro none: only link dotfiles.
 #   package ...     Stow only these packages (default: every top-level folder).
 #
@@ -27,6 +29,9 @@ DISTRO_LABELS=("Ubuntu" "Arch Linux" "Fedora")
 
 DRY_RUN=0
 DISTRO=""
+EDITOR_CHOICE=""
+EDITOR_FILE="$STATE_DIR/editor"   # the remembered --editor answer
+EXTRA_PACKAGES=()                 # installed along with packages.<distro>.txt
 STOW_PACKAGES=()
 OMZ_DIR="$HOME/.oh-my-zsh"
 ZSH_SKIPPED=0
@@ -55,6 +60,8 @@ run() {
 #   copr   <copr>            COPR repository enabled (Fedora)
 #   dnf    <package>         package installed (Fedora)
 #   font   <dir>             font folder downloaded
+#   file   <path>            file written (e.g. the Neovim launcher)
+#   mime   <type> <previous> default app changed (previous may be empty)
 #   backup <target> <backup> existing file moved aside
 #   mkdir  <dir>             directory created
 #   link   <stow-package>    package symlinked
@@ -65,13 +72,15 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
         --dry-run)     DRY_RUN=1 ;;
         --distro)      [[ $# -ge 2 ]] || die "--distro needs a value"; DISTRO="$2"; shift ;;
         --distro=*)    DISTRO="${1#*=}" ;;
+        --editor)      [[ $# -ge 2 ]] || die "--editor needs a value"; EDITOR_CHOICE="$2"; shift ;;
+        --editor=*)    EDITOR_CHOICE="${1#*=}" ;;
         --no-packages) DISTRO="none" ;;
         -h|--help)     usage; exit 0 ;;
         -*)            die "Unknown option: $1 (see --help)" ;;
@@ -148,6 +157,122 @@ choose_distro() {
 }
 
 # ---------------------------------------------------------------------------
+# Text editor (default app for text files)
+# ---------------------------------------------------------------------------
+
+# Desktop entry per choice. Neovim runs in kitty through a launcher of our
+# own: Neovim's own entry asks for "a terminal", which most apps can't find.
+NVIM_DESKTOP="${XDG_DATA_HOME:-$HOME/.local/share}/applications/yonko-nvim.desktop"
+EDITOR_MIME_TYPES=(text/plain text/markdown text/x-log)
+
+editor_package() { case "$1" in gnome) echo gnome-text-editor ;; nvim) echo neovim ;; esac; }
+editor_desktop() {
+    case "$1" in
+        gnome) echo org.gnome.TextEditor.desktop ;;
+        nvim)  echo "${NVIM_DESKTOP##*/}" ;;
+    esac
+}
+
+choose_editor() {
+    local saved="" choice
+    [[ -r "$EDITOR_FILE" ]] && saved="$(<"$EDITOR_FILE")"
+
+    if [[ -z "$EDITOR_CHOICE" && -n "$saved" ]]; then
+        EDITOR_CHOICE="$saved"
+    elif [[ -z "$EDITOR_CHOICE" && ! -t 0 ]]; then
+        EDITOR_CHOICE=keep   # no terminal to ask: change nothing
+    elif [[ -z "$EDITOR_CHOICE" ]]; then
+        echo "Which app should open text files (.txt, .md, logs)?"
+        echo "  1) GNOME Text Editor: small, follows the light/dark theme"
+        echo "  2) Neovim, in a kitty window"
+        echo "  3) Keep the current one"
+        while :; do
+            read -r -p "Choose [1]: " choice
+            case "${choice:-1}" in
+                1) EDITOR_CHOICE=gnome; break ;;
+                2) EDITOR_CHOICE=nvim;  break ;;
+                3) EDITOR_CHOICE=keep;  break ;;
+                *) echo "Enter 1, 2 or 3." ;;
+            esac
+        done
+        echo
+    fi
+
+    case "$EDITOR_CHOICE" in
+        gnome|nvim|keep) ;;
+        *) die "Unknown editor: $EDITOR_CHOICE (choose: gnome nvim keep)" ;;
+    esac
+    if [[ "$EDITOR_CHOICE" != "$saved" ]] && (( !DRY_RUN )); then
+        mkdir -p "$STATE_DIR"
+        printf '%s\n' "$EDITOR_CHOICE" > "$EDITOR_FILE"
+    fi
+    [[ "$EDITOR_CHOICE" == keep ]] || EXTRA_PACKAGES+=("$(editor_package "$EDITOR_CHOICE")")
+    return 0
+}
+
+write_nvim_launcher() {
+    local content
+    content="[Desktop Entry]
+Type=Application
+Name=Neovim (kitty)
+GenericName=Text Editor
+Comment=Edit text files in Neovim, in a kitty window
+TryExec=nvim
+Exec=kitty --class nvim -e nvim %F
+Icon=nvim
+Terminal=false
+NoDisplay=true
+MimeType=text/plain;text/markdown;text/x-log;
+Categories=Utility;TextEditor;
+"
+    [[ -f "$NVIM_DESKTOP" && "$(<"$NVIM_DESKTOP")"$'\n' == "$content" ]] && return 0
+    if (( DRY_RUN )); then
+        printf '   [dry-run] write %s\n' "$NVIM_DESKTOP"
+        return 0
+    fi
+    local dir="${NVIM_DESKTOP%/*}"
+    if [[ ! -d "$dir" ]]; then
+        mkdir -p "$dir"
+        record mkdir "$dir"
+    fi
+    [[ -f "$NVIM_DESKTOP" ]] || record file "$NVIM_DESKTOP"
+    printf '%s' "$content" > "$NVIM_DESKTOP"
+}
+
+# The user's own default for a type (from mimeapps.list), empty if they have
+# none and the system default applies. That's what uninstall.sh restores.
+user_default() {
+    local list="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"
+    [[ -f "$list" ]] || return 0
+    awk -v key="$1=" '
+        /^\[/ { section = $0; next }
+        section == "[Default Applications]" && index($0, key) == 1 { print substr($0, length(key) + 1); exit }
+    ' "$list"
+}
+
+set_default_editor() {
+    [[ "$EDITOR_CHOICE" == keep ]] && return 0
+    local bin=gnome-text-editor desktop type current previous
+    [[ "$EDITOR_CHOICE" == nvim ]] && bin=nvim
+    if ! command -v "$bin" >/dev/null && (( !DRY_RUN )); then
+        warn "$bin isn't installed: not making it the text editor (install it, then re-run)."
+        return 0
+    fi
+    command -v xdg-mime >/dev/null || { warn "xdg-mime missing (package xdg-utils): can't set the text editor."; return 0; }
+
+    [[ "$EDITOR_CHOICE" == nvim ]] && write_nvim_launcher
+    desktop="$(editor_desktop "$EDITOR_CHOICE")"
+    for type in "${EDITOR_MIME_TYPES[@]}"; do
+        current="$(xdg-mime query default "$type" 2>/dev/null || true)"
+        [[ "$current" == "$desktop" ]] && continue
+        previous="$(user_default "$type")"
+        run xdg-mime default "$desktop" "$type"
+        record mime "$type" "$previous"
+    done
+    log "Text files open in: $([[ "$EDITOR_CHOICE" == nvim ]] && echo "Neovim (kitty)" || echo "GNOME Text Editor")"
+}
+
+# ---------------------------------------------------------------------------
 # Packages
 # ---------------------------------------------------------------------------
 
@@ -167,6 +292,7 @@ install_packages_ubuntu() {
 
     local wanted=() missing=() pkg
     read_package_list ubuntu wanted
+    wanted+=("${EXTRA_PACKAGES[@]}")
 
     for pkg in "${wanted[@]}"; do
         dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" \
@@ -206,6 +332,7 @@ install_packages_fedora() {
 
     local wanted=() missing=() pkg
     read_package_list fedora wanted
+    wanted+=("${EXTRA_PACKAGES[@]}")
 
     for pkg in "${wanted[@]}"; do
         rpm -q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
@@ -488,10 +615,12 @@ suggest_session() {
 
 (( DRY_RUN )) && log "Dry run: nothing will be changed."
 choose_distro
+choose_editor
 install_packages
 install_fonts
 link_dotfiles
 generate_theme
+set_default_editor
 (( DRY_RUN )) || reload_hyprland
 suggest_prompt
 suggest_session

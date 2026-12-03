@@ -43,6 +43,7 @@ terminal).
 | SUPER + = | calculator |
 | SUPER + . | emoji / symbols |
 | SUPER + SHIFT + V | clipboard history |
+| SUPER + F | file search |
 | SUPER + SHIFT + C | color picker (copies the hex code) |
 | SUPER + / | keybinding cheat sheet |
 | **Windows** | |
@@ -94,13 +95,16 @@ cd ~/yonko
 
 1. Asks which distro you're on (the detected one is preselected) and installs
    anything missing from `packages.<distro>.txt`.
-2. Downloads the Nerd Font (FantasqueSansM, for icons) into
+2. Asks which app should open text files (first install only; the answer is
+   remembered): GNOME Text Editor, Neovim in a kitty window, or keep the
+   current one. It installs the editor and makes it the default.
+3. Downloads the Nerd Font (FantasqueSansM, for icons) into
    `~/.local/share/fonts` if it isn't installed.
-3. Removes leftover links to files that were deleted from the repo.
-4. Moves any existing file that would block a link to `<file>.bak.<timestamp>`.
-5. Symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
-6. Generates the active theme's color files (`hypr-theme apply`).
-7. Reloads everything (`hypr-reload`) and reports config errors, or says how
+4. Removes leftover links to files that were deleted from the repo.
+5. Moves any existing file that would block a link to `<file>.bak.<timestamp>`.
+6. Symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
+7. Generates the active theme's color files (`hypr-theme apply`).
+8. Reloads everything (`hypr-reload`) and reports config errors, or says how
    to start Hyprland if you aren't in it yet.
 
 It is safe to re-run, and records every change in
@@ -110,6 +114,7 @@ It is safe to re-run, and records every change in
 | --------------- | ---------------------------------------------------- |
 | `--dry-run`     | show what would happen, change nothing               |
 | `--distro NAME` | `ubuntu`, `arch`, `fedora`, `none` or `auto` (detected); skips the menu |
+| `--editor NAME` | `gnome`, `nvim` or `keep`: text editor; skips the question (and changes the remembered answer) |
 | `--no-packages` | same as `--distro none`: only link dotfiles          |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
 
@@ -188,7 +193,8 @@ on the others. Open terminals pick up prompt changes in a new shell.
 Reverts exactly what `install.sh` recorded, newest first: removes the generated
 theme files, removes symlinks that point into this repo (nothing else), moves
 backed-up files back, removes folders it created (if empty) and the Nerd Font
-it downloaded, and removes the packages it installed plus the PPA (Ubuntu) or
+it downloaded, puts back your previous default text editor, and removes the
+packages it installed plus the PPA (Ubuntu) or
 COPR (Fedora) it added (apt / dnf asks first). Packages you had before are
 never touched.
 
@@ -226,6 +232,7 @@ rarely; no custom scripts run in the background.
 | Media | `󰏤` / `󰐊` while something plays (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
 | Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer / wiremix) |
+| Brightness | `60% 󰃟` (laptops only) | — | ±5% | — |
 | Network | Wi-Fi name + signal, or 󰈀 on Ethernet | Wi-Fi menu | — | network settings (nmtui) |
 | Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 30 s) | re-check; opens the login page on captive portals | — | — |
 | Battery | laptops only | — | — | — |
@@ -263,6 +270,10 @@ backdrop. It runs only while open.
 - **Clipboard history** (SUPER + SHIFT + V or the Waybar icon,
   `hypr-clipboard`): Enter copies again, Shift + Delete removes an entry,
   `hypr-clipboard --clear` wipes it all.
+- **File search** (SUPER + F, `hypr-files`): fuzzy-find any file or folder
+  under `~` (skips hidden files, gitignored output and `node_modules`).
+  Enter opens it, Alt + Enter shows it in its folder, Shift + Enter copies the
+  path.
 - **Power modal** (SUPER + Escape or the Waybar power icon, `hypr-power menu`):
   see Waybar above.
 
@@ -431,6 +442,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `hypr-power` | power modal (`menu`), or `lock` / `logout` / `reboot` / `shutdown` (`--yes` skips confirming) |
 | `hypr-screenshot` | screenshots (area, screen, window, all, menu) and `text` (OCR) |
 | `hypr-clipboard` | clipboard history menu |
+| `hypr-files` | file search menu |
 | `hypr-calc` | calculator menu |
 | `hypr-windows` | window switcher |
 | `hypr-wifi` | Wi-Fi menu |
@@ -438,6 +450,9 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `hypr-notify` | notification controls (do-not-disturb, dismiss, restore) |
 | `hypr-dropdown` | drop-down terminal toggle |
 | `hypr-keys` | keybinding cheat sheet (`--print` for the terminal) |
+| `hypr-brightness` | brightness for Waybar and the brightness keys (`up` / `down`) |
+| `hypr-mixer` | audio mixer: pulsemixer, wiremix or pavucontrol, whichever is installed |
+| `hypr-update` | pull this repo and re-run `install.sh` (`--check`, `--no-packages`) |
 
 ### Hyprland config
 

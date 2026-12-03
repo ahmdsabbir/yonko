@@ -39,6 +39,9 @@ rofi
 rofimoji
 qalc
 
+# File search (SUPER+F)
+fd-find
+
 # Clipboard: copy from menus (emoji, calculator) + history (SUPER+SHIFT+V)
 wl-clipboard
 cliphist

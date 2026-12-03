@@ -167,6 +167,44 @@ remove_dirs() {
 }
 
 # ---------------------------------------------------------------------------
+# 3b. Restore default apps (text editor) and remove files install.sh wrote
+# ---------------------------------------------------------------------------
+
+MIMEAPPS="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"
+
+restore_defaults() {
+    local type mime prev
+    while IFS=$'\t' read -r type mime prev; do
+        if [[ -n "$prev" ]] && command -v xdg-mime >/dev/null; then
+            log "Default app for $mime: back to $prev"
+            run xdg-mime default "$prev" "$mime"
+        elif [[ -f "$MIMEAPPS" ]]; then
+            # There was no default before: drop the line install.sh added.
+            log "Default app for $mime: back to the system default"
+            if (( DRY_RUN )); then
+                printf '   [dry-run] remove %s= from %s\n' "$mime" "$MIMEAPPS"
+            else
+                awk -v key="$mime=" '
+                    /^\[/ { section = $0 }
+                    !(section == "[Default Applications]" && index($0, key) == 1)
+                ' "$MIMEAPPS" > "$MIMEAPPS.tmp" && mv "$MIMEAPPS.tmp" "$MIMEAPPS"
+            fi
+        fi
+    done < <(entries mime)
+    # Nothing but section headers left: the file was only ours.
+    if [[ -f "$MIMEAPPS" ]] && (( !DRY_RUN )) && ! grep -qv '^\[.*\]$\|^[[:space:]]*$' "$MIMEAPPS"; then
+        rm "$MIMEAPPS"
+    fi
+
+    local path
+    while IFS=$'\t' read -r type path; do
+        [[ -f "$path" ]] || continue
+        log "Removing ${path/#$HOME/\~}"
+        run rm "$path"
+    done < <(entries file)
+}
+
+# ---------------------------------------------------------------------------
 # 4. Remove fonts install.sh downloaded
 # ---------------------------------------------------------------------------
 
@@ -308,8 +346,9 @@ finish_log() {
     (( DRY_RUN )) && return 0
     [[ -f "$STATE_LOG" ]] || return 0
     if (( PACKAGES_REMOVED )); then
-        # Fully reverted: nothing left to track.
+        # Fully reverted: nothing left to track (incl. the remembered editor).
         rm "$STATE_LOG"
+        rm -f "$STATE_DIR/editor"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still remove them.
@@ -353,6 +392,7 @@ fi
 clean_theme
 unlink_all
 restore_backups
+restore_defaults
 remove_fonts
 remove_dirs
 remove_packages

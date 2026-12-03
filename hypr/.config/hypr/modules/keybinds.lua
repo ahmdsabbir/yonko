@@ -32,6 +32,7 @@ bind(mainMod .. " + space",          run(programs.menu),                "Apps: A
 bind(mainMod .. " + period",         run("rofimoji --action copy --skin-tone neutral"), "Apps: Emoji / symbols (copies)")
 bind(mainMod .. " + equal",          run(bin .. "hypr-calc"),           "Apps: Calculator")
 bind(mainMod .. " + SHIFT + V",      run(bin .. "hypr-clipboard"),      "Apps: Clipboard history")
+bind(mainMod .. " + F",              run(bin .. "hypr-files"),          "Apps: File search (open / show in folder / copy path)")
 bind(mainMod .. " + SHIFT + C",      run("c=$(hyprpicker -a -f hex) && notify-send -a 'Color picker' \"$c\" 'Copied to clipboard'"),
                                                                         "Apps: Color picker (copies the hex code)")
 bind(mainMod .. " + slash",          run(bin .. "hypr-keys"),           "Apps: Keybinding cheat sheet")
@@ -115,8 +116,8 @@ bind("XF86AudioRaiseVolume",  run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%
 bind("XF86AudioLowerVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      nil, held)
 bind("XF86AudioMute",         run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     "Media: Mute", held)
 bind("XF86AudioMicMute",      run("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   "Media: Mute microphone", held)
-bind("XF86MonBrightnessUp",   run("brightnessctl -e4 -n2 set 5%+"),                  "Media: Brightness up / down|brightness keys", held)
-bind("XF86MonBrightnessDown", run("brightnessctl -e4 -n2 set 5%-"),                  nil, held)
+bind("XF86MonBrightnessUp",   run(bin .. "hypr-brightness up"),                      "Media: Brightness up / down|brightness keys", held)
+bind("XF86MonBrightnessDown", run(bin .. "hypr-brightness down"),                    nil, held)
 
 -- Requires playerctl
 local locked = { locked = true }

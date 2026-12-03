@@ -10,7 +10,7 @@
 
     "modules-left": ["hyprland/workspaces", "tray"],
     "modules-center": ["clock"],
-    "modules-right": ["privacy", "mpris", "pulseaudio", "pulseaudio#mic", "network", "custom/internet", "battery", "custom/clipboard", "group/resources", "custom/notifications", "custom/power"],
+    "modules-right": ["privacy", "mpris", "pulseaudio", "pulseaudio#mic", "custom/brightness", "network", "custom/internet", "battery", "custom/clipboard", "group/resources", "custom/notifications", "custom/power"],
 
     // Workspaces as plain pills, shaded by state (see style.css):
     // active = dark and wider, has apps = grey, empty = faint.
@@ -102,6 +102,17 @@
         "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-",
         "on-click-right": "$HOME/.local/bin/hypr-mixer",
         "tooltip-format": "{source_desc} · scroll: volume · click: mute · right-click: mixer"
+    },
+
+    // Screen brightness (laptops; hidden without a backlight, e.g. desktops).
+    // Scroll = brightness, same steps as the brightness keys.
+    "custom/brightness": {
+        "exec": "$HOME/.local/bin/hypr-brightness",
+        "return-type": "json",
+        "interval": 10,
+        "signal": 10,
+        "on-scroll-up": "$HOME/.local/bin/hypr-brightness up",
+        "on-scroll-down": "$HOME/.local/bin/hypr-brightness down"
     },
 
     // Network: Wi-Fi name + signal. Click = Wi-Fi menu (connect/disconnect),

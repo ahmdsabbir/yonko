@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# File search: fuzzy-find a file or folder under ~ in rofi and open it.
+#
+# Usage: hypr-files   (SUPER+F)
+#
+# In the menu:  Enter = open (default app) · Alt+Enter = show in its folder
+#               Shift+Enter = copy the full path · Esc = close
+#
+# Lists with fd: skips hidden files and folders, anything a .gitignore
+# excludes (build output, caches), and the usual dependency folders.
+# Needs fd (package fd-find; the command is fdfind on Ubuntu).
+
+# No pipefail: picking a result before fd finishes listing stops fd early,
+# and the menu's exit status must be rofi's (the key pressed), not fd's.
+set -u
+
+notify() { notify-send -a hypr-files "$@" 2>/dev/null || true; }
+
+FD="$(command -v fd || command -v fdfind || true)"
+if [[ -z "$FD" ]]; then
+    echo "fd is not installed (see packages.*.txt)" >&2
+    notify "File search unavailable" "fd is not installed (package: fd-find)."
+    exit 1
+fi
+
+# Relative paths ("Documents/report.pdf"); folders end in "/".
+list() {
+    "$FD" --base-directory "$HOME" --type f --type d --color never \
+        --exclude node_modules --exclude __pycache__ --exclude venv \
+        --exclude site-packages --exclude snap 2>/dev/null
+}
+
+# Shift+Enter is rofi's own "accept as typed" key: free it for custom-2.
+choice="$(list | rofi -dmenu -i -p files -no-show-icons \
+    -matching fuzzy -sort -sorting-method fzf \
+    -kb-accept-alt "" -kb-custom-1 "Alt+Return" -kb-custom-2 "Shift+Return" \
+    -mesg "Enter: open · Alt+Enter: show in folder · Shift+Enter: copy path" \
+    -theme-str 'entry { placeholder: "Search files in ~"; } element { children: [ element-text ]; padding: 8px 14px; }')"
+status=$?
+
+[[ -n "$choice" ]] || exit 0
+path="$HOME/${choice%/}"
+[[ -e "$path" ]] || { notify "Not found" "$path"; exit 1; }
+
+case "$status" in
+    0)  # Enter: open with the default app (folders open in the file manager)
+        setsid -f xdg-open "$path" >/dev/null 2>&1 ;;
+    10) # Alt+Enter: open the containing folder, with the item selected if possible
+        if command -v nautilus >/dev/null; then
+            setsid -f nautilus --select "$path" >/dev/null 2>&1
+        else
+            setsid -f xdg-open "$(dirname "$path")" >/dev/null 2>&1
+        fi ;;
+    11) # Shift+Enter: copy the full path
+        printf '%s' "$path" | wl-copy && notify "Path copied" "$path" ;;
+esac
+exit 0

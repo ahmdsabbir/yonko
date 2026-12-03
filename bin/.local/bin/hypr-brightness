@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Screen brightness: the Waybar pill (custom/brightness) and the brightness keys.
+#
+# Usage: hypr-brightness            print Waybar JSON (nothing without a backlight,
+#                                   which hides the pill, e.g. on desktops)
+#        hypr-brightness up|down    change by 5% and refresh the pill
+#
+# Needs brightnessctl. Steps are exponential (-e4), so low levels change gently.
+
+set -uo pipefail
+
+has_backlight() { compgen -G '/sys/class/backlight/*' >/dev/null; }
+
+case "${1:-}" in
+    up|down)
+        has_backlight || exit 0
+        step="5%+"; [[ "$1" == down ]] && step="5%-"
+        brightnessctl -q -e4 -n2 set "$step"
+        pkill -RTMIN+10 -x waybar 2>/dev/null
+        exit 0
+        ;;
+    "") ;;
+    *) echo "Usage: hypr-brightness [up|down]" >&2; exit 2 ;;
+esac
+
+has_backlight || exit 0
+command -v brightnessctl >/dev/null || exit 0
+
+# -m prints: device,class,current,percent%,max
+pct="$(brightnessctl -m -c backlight 2>/dev/null | head -n1 | cut -d, -f4)"
+pct="${pct%\%}"
+[[ "$pct" =~ ^[0-9]+$ ]] || exit 0
+
+if   (( pct < 34 )); then icon=$'\U000f00de'
+elif (( pct < 67 )); then icon=$'\U000f00df'
+else                      icon=$'\U000f00e0'
+fi
+printf '{"text": "%s%% %s", "tooltip": "Brightness %s%% · scroll: adjust", "percentage": %s}\n' \
+    "$pct" "$icon" "$pct" "$pct"
