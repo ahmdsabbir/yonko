@@ -16,7 +16,7 @@ set -uo pipefail
 
 SELF="$0"
 THEME="${XDG_CONFIG_HOME:-$HOME/.config}/rofi/power.rasi"
-ICON_FONT="FantasqueSansM Nerd Font"
+ICON_FONT="JetBrainsMono Nerd Font"
 
 action="${1:-}"
 assume_yes=0

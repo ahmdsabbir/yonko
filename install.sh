@@ -47,10 +47,11 @@ STOW_PACKAGES=()
 OMZ_DIR="$HOME/.oh-my-zsh"
 ZSH_SKIPPED=0
 
-# Icons in Waybar, rofi, mako and the prompt. No distro packages it, so it is
-# downloaded (pinned release) unless fontconfig already knows the font.
-NERD_FONT="FantasqueSansM Nerd Font"
-NERD_FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/FantasqueSansMono.tar.xz"
+# Text and icons in kitty, Waybar, rofi, mako, hyprlock and the prompt. No
+# distro packages it, so it is downloaded (pinned release) unless fontconfig
+# already knows the font.
+NERD_FONT="JetBrainsMono Nerd Font"
+NERD_FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz"
 
 # Bluetooth manager (TUI). Not packaged by Ubuntu, so the pinned release
 # binary is downloaded into ~/.local/bin unless bluetui is already installed.
@@ -498,7 +499,7 @@ install_packages() {
 # ---------------------------------------------------------------------------
 
 install_fonts() {
-    local dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/FantasqueSansMono" tmp tool existed=0
+    local dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/JetBrainsMono" tmp tool existed=0
     if command -v fc-list >/dev/null && [[ -n "$(fc-list "$NERD_FONT" family 2>/dev/null)" ]]; then
         return 0
     fi
@@ -514,7 +515,7 @@ install_fonts() {
         return 0
     fi
 
-    log "Downloading $NERD_FONT (icons in the bar, menus and prompt)"
+    log "Downloading $NERD_FONT (text and icons in the terminal, bar, menus and prompt)"
     [[ -d "$dir" ]] && existed=1
     # Record folders made on the way (e.g. ~/.local/share/fonts), so
     # uninstall.sh removes them again once they're empty.

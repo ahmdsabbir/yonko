@@ -36,7 +36,6 @@ NetworkManager-tui
 NetworkManager-config-connectivity-fedora
 
 # Fonts, cursor, icons (the Nerd Font is downloaded by install.sh)
-liberation-mono-fonts
 google-noto-sans-mono-fonts
 google-noto-sans-fonts
 google-noto-color-emoji-fonts

@@ -10,7 +10,7 @@
 
 # --- Look --------------------------------------------------------------------
 
-font=Liberation Mono 11
+font=JetBrainsMono Nerd Font 11
 border-size=2
 border-radius=6
 padding=14,16

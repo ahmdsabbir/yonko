@@ -5,7 +5,7 @@
 @import "~/.config/rofi/theme.rasi"
 
 * {
-    font:             "Liberation Mono 12";
+    font:             "JetBrainsMono Nerd Font 12";
     background-color: transparent;
     text-color:       @text;
 }

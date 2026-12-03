@@ -104,7 +104,7 @@ cd ~/yonko
    with hyprpaper: yes installs it and creates `~/Pictures/Wallpapers` (put
    images there; SUPER+W switches to the next one), no keeps the plain theme
    color.
-3. Downloads the Nerd Font (FantasqueSansM, for icons) into
+3. Downloads the Nerd Font (JetBrainsMono, for text and icons) into
    `~/.local/share/fonts` if it isn't installed, and bluetui (Bluetooth
    manager, run `bluetui`) into `~/.local/bin`, and removes blueman, which
    it replaces.
