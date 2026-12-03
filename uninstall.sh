@@ -2,7 +2,8 @@
 # Undo ./install.sh, back to how the system was before it: remove the
 # symlinks, restore backed-up files, remove directories and fonts it created,
 # turn your own apps it switched off back on, reinstall your packages it
-# uninstalled, and remove the packages it installed.
+# uninstalled, switch off the login screen it set up (back to the previous
+# boot target), and remove the packages it installed.
 #
 # Usage: ./uninstall.sh [--dry-run] [--keep-packages] [--yes]
 #
@@ -219,6 +220,36 @@ restore_defaults() {
 }
 
 # ---------------------------------------------------------------------------
+# 3b2. Login screen: switch greetd off, put its config and the boot target back
+# ---------------------------------------------------------------------------
+
+restore_login() {
+    local type a b
+    while IFS=$'\t' read -r type a; do
+        log "Switching off the login screen ($a)"
+        run sudo systemctl disable "$a" || warn "Couldn't disable $a; run: sudo systemctl disable $a"
+    done < <(entries sysunit)
+    while IFS=$'\t' read -r type a; do
+        log "Boot target: back to $a"
+        run sudo systemctl set-default "$a" || warn "Couldn't set the boot target; run: sudo systemctl set-default $a"
+    done < <(entries target)
+    while IFS=$'\t' read -r type a b; do
+        if sudo test -e "$b"; then
+            log "Restoring $a"
+            run sudo mv "$b" "$a"
+        else
+            warn "Backup missing, can't restore: $b"
+        fi
+    done < <(entries sysbackup)
+    while IFS=$'\t' read -r type a; do
+        [[ -d "$a" ]] || continue
+        log "Removing $a"
+        run sudo rm -rf "$a"
+    done < <(entries sysdir)
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # 3c. Turn your own apps back on (systemd user units install.sh disabled)
 # ---------------------------------------------------------------------------
 
@@ -402,7 +433,7 @@ finish_log() {
     if (( PACKAGES_REMOVED && REINSTALLED )); then
         # Fully reverted: nothing left to track (incl. remembered choices).
         rm "$STATE_LOG"
-        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps"
+        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps" "$STATE_DIR/login"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still finish the job.
@@ -449,6 +480,7 @@ clean_theme
 unlink_all
 restore_backups
 restore_defaults
+restore_login
 remove_fonts
 remove_dirs
 remove_packages

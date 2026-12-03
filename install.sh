@@ -16,10 +16,13 @@
 #   --monitor NAME  btop | htop: system monitor (Waybar CPU/RAM click). Asked
 #                   on the first install, then remembered.
 #   --no-packages   Same as --distro none: install nothing, only link dotfiles.
+#   --no-login-screen  Don't set up yonko's login screen (greetd + tuigreet)
+#                   on a machine without one. Remembered.
 #   package ...     Stow only these packages (default: every top-level folder).
 #
 # Needs Hyprland 0.55 or newer, already installed: Hyprland itself is never
-# installed or removed here. Before changing anything, the plan is shown
+# installed or removed here. Without a login screen, sets up a minimal one
+# (greetd + tuigreet); one you already have is kept. Before changing anything, the plan is shown
 # (packages to install, apps to switch off or uninstall, files to move aside)
 # and you confirm it.
 #
@@ -54,6 +57,8 @@ EDITOR_CHOICE=""
 EDITOR_FILE="$STATE_DIR/editor"   # the remembered --editor answer
 MONITOR_CHOICE=""
 MONITOR_FILE="$STATE_DIR/monitor" # the remembered --monitor answer (read by hypr-monitor, hypr-theme)
+LOGIN_CHOICE=""
+LOGIN_FILE="$STATE_DIR/login"     # "none" after --no-login-screen
 EXTRA_PACKAGES=()                 # installed along with packages.<distro>.txt
 STOW_PACKAGES=()
 OMZ_DIR="$HOME/.oh-my-zsh"
@@ -89,6 +94,10 @@ run() {
 #   backup  <target> <backup>   existing file moved aside
 #   mkdir   <dir>               directory created
 #   link    <stow-package>      package symlinked
+#   sysbackup <target> <backup> system file (/etc) copied aside before we changed it
+#   sysdir  <dir>               system directory created
+#   sysunit <unit>              system service enabled (the login screen)
+#   target  <previous>          default boot target changed (to graphical.target)
 # (Older installs may also have: ppa, copr. uninstall.sh still handles them.)
 record() {
     (( DRY_RUN )) && return 0
@@ -97,7 +106,7 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -111,6 +120,7 @@ while (( $# )); do
         --monitor)     [[ $# -ge 2 ]] || die "--monitor needs a value"; MONITOR_CHOICE="$2"; shift ;;
         --monitor=*)   MONITOR_CHOICE="${1#*=}" ;;
         --no-packages) DISTRO="none" ;;
+        --no-login-screen) LOGIN_CHOICE=none ;;
         -h|--help)     usage; exit 0 ;;
         -*)            die "Unknown option: $1 (see --help)" ;;
         *)             STOW_PACKAGES+=("${1%/}") ;;
@@ -856,6 +866,166 @@ choose_monitor() {
 }
 
 # ---------------------------------------------------------------------------
+# Login screen (greetd + tuigreet), only where there is none
+# ---------------------------------------------------------------------------
+
+GREETD_CONF=/etc/greetd/config.toml
+TUIGREET_CACHE=/var/cache/tuigreet   # where --remember keeps the last user
+LOGIN_ACTION=""   # "" (nothing to do) | setup (install / update ours)
+LOGIN_NOTE=""     # one line for the plan
+
+# Display manager enabled now (gdm, sddm, ...), empty if none. Most claim
+# display-manager.service; per-console ones (ly@tty2) are enabled into a target.
+enabled_dm() {
+    local link=/etc/systemd/system/display-manager.service dm
+    if [[ -L "$link" ]]; then
+        basename "$(readlink -f "$link")" .service
+        return 0
+    fi
+    for dm in $(installed_dms); do
+        if compgen -G "/etc/systemd/system/*.wants/$dm@*.service" >/dev/null \
+            || compgen -G "/etc/systemd/system/*.wants/$dm.service" >/dev/null; then
+            echo "$dm"
+            return 0
+        fi
+    done
+}
+
+# How to switch one on (ly runs per console: ly@tty2).
+enable_hint() {
+    local dir
+    for dir in /usr/lib/systemd/system /lib/systemd/system; do
+        if [[ -e "$dir/$1.service" ]]; then
+            echo "sudo systemctl enable $1.service"; return
+        elif compgen -G "$dir/$1@*.service" >/dev/null; then
+            echo "sudo systemctl enable $1@tty2.service (see its docs)"; return
+        fi
+    done
+}
+
+# Display managers installed (enabled or not).
+installed_dms() {
+    local dm dir
+    for dm in gdm sddm lightdm lxdm ly greetd cosmic-greeter xdm slim; do
+        for dir in /usr/lib/systemd/system /lib/systemd/system /etc/systemd/system; do
+            if [[ -e "$dir/$dm.service" ]] || compgen -G "$dir/$dm@*.service" >/dev/null; then
+                echo "$dm"; break
+            fi
+        done
+    done | awk '!seen[$0]++'
+}
+
+# True if an earlier run set up the login screen (it's in the change log).
+login_is_ours() { grep -q "^sysunit	greetd.service$" "$STATE_LOG" 2>/dev/null || grep -q "^sysbackup	$GREETD_CONF	" "$STATE_LOG" 2>/dev/null; }
+
+decide_login() {
+    local saved="" dm others
+    [[ -r "$LOGIN_FILE" ]] && saved="$(<"$LOGIN_FILE")"
+    if [[ "$LOGIN_CHOICE" == none ]] && (( !DRY_RUN )); then
+        mkdir -p "$STATE_DIR"; echo none > "$LOGIN_FILE"
+    fi
+    [[ -z "$LOGIN_CHOICE" ]] && LOGIN_CHOICE="$saved"
+    managed || return 0
+    command -v systemctl >/dev/null || return 0
+
+    dm="$(enabled_dm)"
+    if login_is_ours; then
+        LOGIN_ACTION=setup      # ours from an earlier run: keep its config current
+        return 0
+    fi
+    if [[ "$LOGIN_CHOICE" == none ]]; then
+        LOGIN_NOTE="not set up (--no-login-screen); log in on the console and run start-hyprland"
+        return 0
+    fi
+    if [[ -n "$dm" ]]; then
+        LOGIN_NOTE="you already have one ($dm): keeping it. Pick Hyprland there."
+        return 0
+    fi
+    others="$(installed_dms | tr '\n' ' ')"; others="${others% }"
+    if [[ -n "$others" ]]; then
+        LOGIN_NOTE="you have $others installed (not switched on): keeping it. To use it: $(enable_hint "${others%% *}")"
+        return 0
+    fi
+    LOGIN_ACTION=setup
+    LOGIN_NOTE="none found: setting up greetd + tuigreet (a minimal text login), and booting into it"
+    EXTRA_PACKAGES+=(greetd tuigreet)
+    # Fedora: SELinux rules for greetd.
+    [[ "$DISTRO" == fedora ]] && EXTRA_PACKAGES+=(greetd-selinux)
+    return 0
+}
+
+# Our greetd config: tuigreet in greys, clock on top, remembers the last user
+# and session, starts Hyprland.
+greetd_config() {
+    local user vt cmd
+    user="$(sed -n 's/^[[:space:]]*user[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' "$GREETD_CONF" 2>/dev/null | tail -n1)"
+    vt="$(sed -n 's/^[[:space:]]*vt[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' "$GREETD_CONF" 2>/dev/null | head -n1)"
+    [[ -n "$user" ]] || user="$( [[ "$DISTRO" == ubuntu ]] && echo _greetd || echo greetd )"
+    [[ -n "$vt" ]] || vt=1
+    cmd=Hyprland
+    command -v start-hyprland >/dev/null && cmd=start-hyprland
+    cat <<EOF
+# Login screen: greetd + tuigreet, in yonko's greys.
+# Written by yonko's install.sh; ./uninstall.sh puts the original back.
+# Options: man tuigreet. F2 command, F3 session, F12 power.
+
+[terminal]
+vt = $vt
+
+[default_session]
+command = "tuigreet --time --time-format '%a %d %b   %H:%M' --width 48 --remember --remember-user-session --asterisks --window-padding 1 --container-padding 2 --cmd $cmd --theme 'border=darkgray;text=gray;prompt=gray;time=white;greet=white;action=darkgray;button=white;container=black;input=white'"
+user = "$user"
+EOF
+}
+
+setup_login() {
+    [[ "$LOGIN_ACTION" == setup ]] || return 0
+    if (( DRY_RUN )); then
+        printf '   [dry-run] set up greetd + tuigreet (%s)\n' "$GREETD_CONF"
+        return 0
+    fi
+    if ! command -v greetd >/dev/null && [[ ! -x /usr/sbin/greetd ]] || ! command -v tuigreet >/dev/null; then
+        warn "greetd / tuigreet aren't installed: no login screen. Start Hyprland with start-hyprland."
+        return 0
+    fi
+
+    local content user
+    content="$(greetd_config)"
+    if [[ ! -f "$GREETD_CONF" || "$(sudo cat "$GREETD_CONF")" != "$content" ]]; then
+        if [[ -f "$GREETD_CONF" ]] && ! grep -q "^sysbackup	$GREETD_CONF	" "$STATE_LOG" 2>/dev/null; then
+            sudo cp -p "$GREETD_CONF" "$GREETD_CONF.bak.$TS"
+            record sysbackup "$GREETD_CONF" "$GREETD_CONF.bak.$TS"
+        fi
+        printf '%s\n' "$content" | sudo tee "$GREETD_CONF" >/dev/null
+        log "Login screen: wrote $GREETD_CONF"
+    fi
+
+    # --remember keeps the last user here; Fedora doesn't create it.
+    user="$(sed -n 's/^user = "\(.*\)"$/\1/p' <<< "$content")"
+    if [[ ! -d "$TUIGREET_CACHE" ]]; then
+        sudo mkdir -p "$TUIGREET_CACHE"
+        sudo chown "$user:" "$TUIGREET_CACHE" 2>/dev/null || true
+        command -v restorecon >/dev/null && sudo restorecon "$TUIGREET_CACHE" 2>/dev/null
+        record sysdir "$TUIGREET_CACHE"
+    fi
+
+    if [[ "$(systemctl is-enabled greetd.service 2>/dev/null)" != enabled ]]; then
+        sudo systemctl enable greetd.service
+        record sysunit greetd.service
+        log "Login screen: greetd switched on (from the next boot)"
+    fi
+    # A minimal install boots to the text console; the login screen needs the
+    # graphical target.
+    local target
+    target="$(systemctl get-default 2>/dev/null || true)"
+    if [[ -n "$target" && "$target" != graphical.target ]]; then
+        sudo systemctl set-default graphical.target
+        record target "$target"
+    fi
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # Packages: the plan
 # ---------------------------------------------------------------------------
 
@@ -1187,12 +1357,16 @@ show_plan() {
         printf '     %s\n' "${backups[@]}"
     fi
     section "Link dotfiles:" "${STOW_PACKAGES[@]}"
+    [[ -n "$LOGIN_NOTE" ]] && section "Login screen:" "$LOGIN_NOTE"
     font_missing && section "Download:" "$NERD_FONT (icons)"
     [[ " ${STOW_PACKAGES[*]} " == *" hypr "* && ! -e "$USER_LUA" ]] \
         && section "Create:" "${USER_LUA/#$HOME/\~} (your own settings; never overwritten)"
     echo
 
     changes=$(( ${#INSTALL[@]} + ${#SWITCH_OFF[@]} + ${#REMOVE_PKGS[@]} + ${#backups[@]} + ${#UNSTOW[@]} ))
+    if [[ "$LOGIN_ACTION" == setup ]] && ! login_is_ours; then
+        changes=$((changes + 1))
+    fi
     if (( DRY_RUN )); then
         log "Dry run: nothing was changed."
         exit 0
@@ -1274,7 +1448,9 @@ suggest_session() {
     [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && return 0
     command -v Hyprland >/dev/null || return 0
     echo
-    if systemctl is-enabled display-manager.service >/dev/null 2>&1; then
+    if [[ "$LOGIN_ACTION" == setup ]] && login_is_ours; then
+        log "Reboot: log in on the login screen, and Hyprland starts."
+    elif systemctl is-enabled display-manager.service >/dev/null 2>&1; then
         log "Log out, and pick Hyprland on the login screen."
     else
         local cmd=Hyprland
@@ -1289,12 +1465,14 @@ choose_distro
 load_package_list
 choose_editor
 choose_monitor
+decide_login
 decide_apps
 plan_packages
 plan_links
 show_plan
 
 install_packages
+setup_login
 install_fonts
 link_dotfiles
 create_user_lua

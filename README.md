@@ -28,6 +28,7 @@ whether to use ours, keep yours, or both ([Your own apps](#your-own-apps)).
 | Launcher, menus | rofi * (+ qalc calculator, rofimoji)   |
 | Terminal        | kitty *                                |
 | Notifications   | mako *                                 |
+| Login screen    | greetd + tuigreet (only if you have none) |
 | Lock / idle     | hyprlock * / hypridle *                |
 | Screenshots     | grim + slurp, swappy * (annotate), hyprpicker, tesseract (OCR) |
 | Clipboard       | cliphist + wl-clipboard                |
@@ -129,6 +130,7 @@ cd ~/yonko
    [GNU Stow](https://www.gnu.org/software/stow/).
 9. Creates `~/.config/hypr/user.lua` for your own settings
    ([below](#your-own-settings-userlua)).
+   Sets up a login screen if the machine has none ([below](#login-screen)).
 10. Switches off / uninstalls your apps as you chose, generates the theme
     colors (`hypr-theme apply`), and reloads everything (`hypr-reload`), or
     says how to start Hyprland if you aren't in it yet.
@@ -146,6 +148,7 @@ yours doesn't ask), and records every change in
 | `--editor NAME` | `gnome`, `nvim` or `keep`: text editor; skips the question (and changes the remembered answer) |
 | `--monitor NAME` | `btop` or `htop`: system monitor; skips the question (and changes the remembered answer) |
 | `--no-packages` | same as `--distro none`: install nothing, only link dotfiles |
+| `--no-login-screen` | don't set up the login screen on a machine without one (remembered) |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
 
 | Distro | Packages |
@@ -203,27 +206,41 @@ examples), never overwrites it, and `hypr-update` leaves it alone. If your
 old `hyprland.lua` was moved aside, copy what you want to keep from it into
 `user.lua`. `uninstall.sh` removes it only if you never edited it.
 
+### Login screen
+
+If the machine already has a login screen (GDM, SDDM, LightDM, ly, greetd...),
+it's kept and the plan says so; pick Hyprland there. One that's installed but
+not switched on is kept too, and the plan shows how to switch it on.
+
+With none (e.g. a minimal install), `install.sh` sets up
+[greetd](https://sr.ht/~kennylevinsen/greetd/) with
+[tuigreet](https://github.com/apognu/tuigreet): a small text login on the
+console, in greys, with the date and time on top. It remembers the last user
+and session, and starts Hyprland (`start-hyprland`). F2 changes the command,
+F3 picks another session, F12 opens the power menu. It writes
+`/etc/greetd/config.toml` (the original is backed up), switches greetd on,
+and makes the machine boot into it (graphical target). `uninstall.sh` reverts
+all of that: back to the text console, original config, packages removed.
+Skip it with `--no-login-screen`.
+
 ### Fedora from a minimal install
 
-On a minimal install (no desktop), first install Hyprland and what any
-Wayland desktop needs (graphics drivers, audio, Wi-Fi); yonko only adds its
-own apps. For example:
+On a minimal install (no desktop), first install Hyprland. From the
+`sdegler/hyprland` COPR it brings graphics drivers, Xwayland, PipeWire audio
+and polkit along; add laptop sound firmware and Wi-Fi support. yonko then
+adds its own apps and the login screen:
 
 ```sh
 sudo dnf install -y dnf5-plugins git
 sudo dnf copr enable -y sdegler/hyprland
-sudo dnf install -y hyprland xdg-desktop-portal-hyprland hyprland-guiutils \
-    mesa-dri-drivers mesa-vulkan-drivers xorg-x11-server-Xwayland qt6-qtwayland \
-    xdg-desktop-portal-gtk pipewire pipewire-pulseaudio pipewire-alsa \
-    wireplumber alsa-sof-firmware NetworkManager-wifi
+sudo dnf install -y hyprland xdg-desktop-portal-hyprland alsa-sof-firmware NetworkManager-wifi
 git clone https://github.com/ahmdsabbir/yonko.git ~/yonko
-cd ~/yonko && ./install.sh        # choose Fedora
-sudo reboot                       # starts PipeWire etc.
-start-hyprland                    # after logging in on the text console
+cd ~/yonko && ./install.sh        # choose Fedora; sets up the login screen
+sudo reboot                       # log in on the login screen: Hyprland starts
 ```
 
-Without a login screen, start Hyprland from the console with `start-hyprland`.
-To have it start on login, add this to `~/.zprofile` (zsh) or
+With `--no-login-screen`, start Hyprland from the console with
+`start-hyprland`. To have it start on login, add this to `~/.zprofile` (zsh) or
 `~/.bash_profile` (bash):
 
 ```sh
