@@ -109,7 +109,7 @@ It is safe to re-run, and records every change in
 | Option          | Effect                                               |
 | --------------- | ---------------------------------------------------- |
 | `--dry-run`     | show what would happen, change nothing               |
-| `--distro NAME` | `ubuntu`, `arch`, `fedora` or `none`; skips the menu |
+| `--distro NAME` | `ubuntu`, `arch`, `fedora`, `none` or `auto` (detected); skips the menu |
 | `--no-packages` | same as `--distro none`: only link dotfiles          |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
 
@@ -161,6 +161,22 @@ New files inside a folder that is linked as a whole (e.g.
 - a new file or folder directly under `~/.config/<app>/`
 - a new script in `bin/.local/bin/` (`~/.local/bin` holds other tools, so each
   script is linked individually)
+
+## Updating
+
+Configs are symlinks into this repo, so on every machine an update is just a
+pull. `hypr-update` does the pull and everything around it:
+
+```sh
+hypr-update            # pull, then re-run install.sh (new packages, links, theme, reload)
+hypr-update --check    # only list new commits
+hypr-update --no-packages
+```
+
+It stops without changing anything if files were edited on that machine
+(commit or stash them first) or if the machine has commits that aren't pushed.
+Typical flow: change things on one machine, `git push`, then run `hypr-update`
+on the others. Open terminals pick up prompt changes in a new shell.
 
 ## Uninstall
 

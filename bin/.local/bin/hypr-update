@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Update this setup from git: pull the repo, then re-run install.sh, which
+# installs new packages, links new files, removes links to deleted ones,
+# regenerates the theme colors and reloads everything.
+#
+# Usage: hypr-update [--check] [--no-packages]
+#
+#   --check         Only show what's new upstream; change nothing.
+#   --no-packages   Skip installing packages (links, theme and reload only).
+#
+# Edited files on this machine block the update (commit or stash them first),
+# so nothing local is ever overwritten.
+
+set -euo pipefail
+
+log()  { printf '\033[1;34m::\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
+
+main() {
+    local check=0 distro=auto
+    while (( $# )); do
+        case "$1" in
+            --check)       check=1 ;;
+            --no-packages) distro=none ;;
+            -h|--help)     sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+            *)             die "Unknown option: $1 (see --help)" ;;
+        esac
+        shift
+    done
+
+    # This script is linked from the repo: <repo>/bin/.local/bin/hypr-update.
+    local repo
+    repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd)"
+    command -v git >/dev/null || die "git is not installed."
+    git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || die "$repo is not a git repository."
+    cd "$repo"
+
+    local upstream
+    upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)" \
+        || die "The current branch has no upstream to pull from (git branch -u origin/main)."
+
+    log "Checking $upstream for changes"
+    git fetch --quiet || die "Fetching failed (offline?)."
+
+    local behind ahead
+    behind="$(git rev-list --count 'HEAD..@{u}')"
+    ahead="$(git rev-list --count '@{u}..HEAD')"
+
+    if (( behind == 0 )); then
+        log "Already up to date."
+        (( ahead )) && log "This machine has $ahead commit(s) not pushed yet (git push)."
+        return 0
+    fi
+
+    log "$behind new commit(s):"
+    git --no-pager log --format='   %h %s (%cr)' 'HEAD..@{u}'
+    (( check )) && return 0
+
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+        git status --short | sed 's/^/   /'
+        die "Files above were edited on this machine. Commit or stash them (git stash), then re-run."
+    fi
+    (( ahead == 0 )) \
+        || die "This machine has $ahead commit(s) that aren't upstream. Run: git -C $repo pull --rebase, then: ./install.sh"
+
+    git pull --quiet --ff-only || die "git pull failed."
+    log "Updated to $(git --no-pager log -1 --format='%h %s')"
+
+    # A fresh process reads the just-pulled install.sh.
+    exec "$repo/install.sh" --distro "$distro"
+}
+
+main "$@"

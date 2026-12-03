@@ -4,7 +4,8 @@
 # Usage: ./install.sh [--dry-run] [--distro NAME] [--no-packages] [package ...]
 #
 #   --dry-run       Show what would happen, change nothing.
-#   --distro NAME   ubuntu | arch | fedora | none. Skips the distro menu.
+#   --distro NAME   ubuntu | arch | fedora | none | auto (detected, else none).
+#                   Skips the distro menu.
 #   --no-packages   Same as --distro none: only link dotfiles.
 #   package ...     Stow only these packages (default: every top-level folder).
 #
@@ -64,7 +65,7 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -105,7 +106,10 @@ choose_distro() {
     local detected i choice default=$(( ${#DISTRO_IDS[@]} + 1 ))
     detected="$(detect_distro)"
 
-    if [[ -n "$DISTRO" ]]; then
+    if [[ "$DISTRO" == auto ]]; then
+        DISTRO="${detected:-none}"
+        log "Distro: $DISTRO"
+    elif [[ -n "$DISTRO" ]]; then
         [[ "$DISTRO" == none || " ${DISTRO_IDS[*]} " == *" $DISTRO "* ]] \
             || die "Unknown distro: $DISTRO (choose: ${DISTRO_IDS[*]} none)"
     elif [[ ! -t 0 ]]; then
