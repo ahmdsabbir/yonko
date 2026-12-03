@@ -17,7 +17,8 @@
 # scheme and reloads Hyprland, Waybar, kitty and mako (hypr-reload). rofi and
 # hyprlock read the new colors the next time they open. The yonko-zsh prompt
 # gets its colors too, but only if ~/.zshrc uses it; open shells switch at
-# their next prompt.
+# their next prompt. btop gets a theme only if it's the chosen system monitor
+# (install.sh --monitor btop); an open btop switches when reopened.
 
 set -uo pipefail
 
@@ -39,10 +40,46 @@ TARGETS=(
 GTK_OUT="$CFG/gtk-4.0/gtk.css"   # holds every theme, picked by color scheme
 ZSH_OUT="$CFG/yonko-zsh/colors.zsh"
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
+BTOP_DIR="$CFG/btop"
+BTOP_OUT="$BTOP_DIR/themes/yonko.theme"
 
 # True if ~/.zshrc selects the yonko-zsh prompt (ZSH_THEME="yonko-zsh").
 uses_yonko_zsh() {
     [[ -f "$ZSHRC" ]] && grep -qE "^[[:space:]]*ZSH_THEME=[\"']?yonko-zsh[\"']?[[:space:]]*(#.*)?$" "$ZSHRC"
+}
+
+# True if btop is the chosen system monitor (install.sh --monitor btop) and
+# installed. Only then is its theme generated and selected in btop.conf.
+uses_btop() {
+    [[ "$(cat "$STATE_DIR/monitor" 2>/dev/null)" == btop ]] && command -v btop >/dev/null
+}
+
+# Point btop at the generated theme, with the terminal's background. Edits
+# only these two keys; btop fills in the rest of its config itself.
+select_btop_theme() {
+    local conf="$BTOP_DIR/btop.conf"
+    if [[ ! -f "$conf" ]]; then
+        printf 'color_theme = "yonko"\ntheme_background = False\n' > "$conf"
+        return
+    fi
+    local key value
+    for key in color_theme theme_background; do
+        [[ "$key" == color_theme ]] && value='"yonko"' || value=False
+        if grep -q "^$key = " "$conf"; then
+            grep -qx "$key = $value" "$conf" || sed -i "s|^$key = .*|$key = $value|" "$conf"
+        else
+            printf '%s = %s\n' "$key" "$value" >> "$conf"
+        fi
+    done
+}
+
+# Remove the generated btop theme and put btop back on its built-in one.
+remove_btop_theme() {
+    [[ -f "$BTOP_OUT" && ! -L "$BTOP_OUT" ]] || return 0
+    rm -f "$BTOP_OUT"
+    rmdir "$(dirname "$BTOP_OUT")" 2>/dev/null || true
+    [[ -f "$BTOP_DIR/btop.conf" ]] && sed -i 's|^color_theme = "yonko"$|color_theme = "Default"|' "$BTOP_DIR/btop.conf"
+    return 0
 }
 
 die() { echo "hypr-theme: $*" >&2; exit 1; }
@@ -135,6 +172,12 @@ generate() {
         zsh_colors="$(render "$THEMES/templates/yonko-zsh.zsh")" || exit 1
     fi
 
+    # btop: only when it's the chosen system monitor (same idea as the prompt).
+    local btop_theme=""
+    if uses_btop; then
+        btop_theme="$(render "$THEMES/templates/btop.theme")" || exit 1
+    fi
+
     write_file "$GTK_OUT" "$gtk"
     local i
     for i in "${!dests[@]}"; do
@@ -147,6 +190,14 @@ generate() {
     elif [[ -f "$ZSH_OUT" && ! -L "$ZSH_OUT" ]]; then
         rm -f "$ZSH_OUT"
         rmdir "$(dirname "$ZSH_OUT")" 2>/dev/null || true
+    fi
+
+    if [[ -n "$btop_theme" ]]; then
+        mkdir -p "$(dirname "$BTOP_OUT")"
+        write_file "$BTOP_OUT" "$btop_theme"$'\n'
+        select_btop_theme
+    else
+        remove_btop_theme
     fi
 }
 
@@ -176,6 +227,8 @@ clean() {
         rm -f "$ZSH_OUT" && echo "removed $ZSH_OUT"
         rmdir "$(dirname "$ZSH_OUT")" 2>/dev/null || true
     fi
+    [[ -f "$BTOP_OUT" && ! -L "$BTOP_OUT" ]] && echo "removed $BTOP_OUT"
+    remove_btop_theme
     rm -f "$STATE"
 }
 

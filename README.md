@@ -97,7 +97,9 @@ cd ~/yonko
    anything missing from `packages.<distro>.txt`.
 2. Asks which app should open text files (first install only; the answer is
    remembered): GNOME Text Editor, Neovim in a kitty window, or keep the
-   current one. It installs the editor and makes it the default.
+   current one. It installs the editor and makes it the default. Then, the
+   same way, which system monitor the Waybar CPU / RAM click opens: btop
+   (graphs, follows the theme) or htop.
 3. Downloads the Nerd Font (FantasqueSansM, for icons) into
    `~/.local/share/fonts` if it isn't installed.
 4. Removes leftover links to files that were deleted from the repo.
@@ -115,6 +117,7 @@ It is safe to re-run, and records every change in
 | `--dry-run`     | show what would happen, change nothing               |
 | `--distro NAME` | `ubuntu`, `arch`, `fedora`, `none` or `auto` (detected); skips the menu |
 | `--editor NAME` | `gnome`, `nvim` or `keep`: text editor; skips the question (and changes the remembered answer) |
+| `--monitor NAME` | `btop` or `htop`: system monitor; skips the question (and changes the remembered answer) |
 | `--no-packages` | same as `--distro none`: only link dotfiles          |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
 
@@ -232,7 +235,7 @@ CPU, RAM │ bell, power.
 | Module | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
 | Privacy | only while the mic or screen sharing is in use | — | — | — |
-| CPU / RAM | `20% 󰻠  32% 󰍛`; a value turns bright above its warning level and red when critical | htop | — | — |
+| CPU / RAM | `20% 󰻠  32% 󰍛`; a value turns bright above its warning level and red when critical | system monitor (btop or htop) | — | — |
 | Media | `󰏤` / `󰐊` while something plays (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
 | Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer / wiremix) |
@@ -247,7 +250,7 @@ CPU, RAM │ bell, power.
 
 The Wi-Fi menu (`hypr-wifi`) lists nearby networks, strongest first: pick one
 to connect (a password is asked only for new secured networks), or disconnect,
-rescan, or turn Wi-Fi on/off. The mixer, nmtui and htop open in kitty as
+rescan, or turn Wi-Fi on/off. The mixer, nmtui and the system monitor open in kitty as
 centered floating windows.
 
 **Power modal** (power icon, or SUPER + Escape): four big buttons over the
@@ -366,6 +369,7 @@ configs include:
 | mako | `~/.config/mako/theme` | `config` (last line) |
 | GTK 4 | `~/.config/gtk-4.0/gtk.css` | GTK (both themes, chosen by color scheme) |
 | yonko-zsh | `~/.config/yonko-zsh/colors.zsh` | the prompt theme (only while `~/.zshrc` uses it) |
+| btop | `~/.config/btop/themes/yonko.theme` | `btop.conf` (`color_theme = "yonko"`; only while btop is the chosen monitor) |
 
 Switching saves the choice in `~/.local/state/yonko/theme`, sets the
 GTK color scheme (GTK apps, browsers and Electron apps that follow the system
@@ -455,6 +459,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `hypr-dropdown` | drop-down terminal toggle |
 | `hypr-keys` | keybinding cheat sheet (`--print` for the terminal) |
 | `hypr-brightness` | brightness for Waybar and the brightness keys (`up` / `down`) |
+| `hypr-monitor` | system monitor: the one chosen at install (btop or htop) |
 | `hypr-mixer` | audio mixer: pulsemixer, wiremix or pavucontrol, whichever is installed |
 | `hypr-update` | pull this repo and re-run `install.sh` (`--check`, `--no-packages`) |
 

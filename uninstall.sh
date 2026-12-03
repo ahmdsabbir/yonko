@@ -346,9 +346,9 @@ finish_log() {
     (( DRY_RUN )) && return 0
     [[ -f "$STATE_LOG" ]] || return 0
     if (( PACKAGES_REMOVED )); then
-        # Fully reverted: nothing left to track (incl. the remembered editor).
+        # Fully reverted: nothing left to track (incl. remembered choices).
         rm "$STATE_LOG"
-        rm -f "$STATE_DIR/editor"
+        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still remove them.

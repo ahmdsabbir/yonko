@@ -8,6 +8,8 @@
 #                   Skips the distro menu.
 #   --editor NAME   gnome | nvim | keep: default app for text files. Asked on
 #                   the first install, then remembered.
+#   --monitor NAME  btop | htop: system monitor (Waybar CPU/RAM click). Asked
+#                   on the first install, then remembered.
 #   --no-packages   Same as --distro none: only link dotfiles.
 #   package ...     Stow only these packages (default: every top-level folder).
 #
@@ -31,6 +33,8 @@ DRY_RUN=0
 DISTRO=""
 EDITOR_CHOICE=""
 EDITOR_FILE="$STATE_DIR/editor"   # the remembered --editor answer
+MONITOR_CHOICE=""
+MONITOR_FILE="$STATE_DIR/monitor" # the remembered --monitor answer (read by hypr-monitor, hypr-theme)
 EXTRA_PACKAGES=()                 # installed along with packages.<distro>.txt
 STOW_PACKAGES=()
 OMZ_DIR="$HOME/.oh-my-zsh"
@@ -72,7 +76,7 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -81,6 +85,8 @@ while (( $# )); do
         --distro=*)    DISTRO="${1#*=}" ;;
         --editor)      [[ $# -ge 2 ]] || die "--editor needs a value"; EDITOR_CHOICE="$2"; shift ;;
         --editor=*)    EDITOR_CHOICE="${1#*=}" ;;
+        --monitor)     [[ $# -ge 2 ]] || die "--monitor needs a value"; MONITOR_CHOICE="$2"; shift ;;
+        --monitor=*)   MONITOR_CHOICE="${1#*=}" ;;
         --no-packages) DISTRO="none" ;;
         -h|--help)     usage; exit 0 ;;
         -*)            die "Unknown option: $1 (see --help)" ;;
@@ -270,6 +276,44 @@ set_default_editor() {
         record mime "$type" "$previous"
     done
     log "Text files open in: $([[ "$EDITOR_CHOICE" == nvim ]] && echo "Neovim (kitty)" || echo "GNOME Text Editor")"
+}
+
+# ---------------------------------------------------------------------------
+# System monitor (Waybar CPU / RAM click)
+# ---------------------------------------------------------------------------
+
+choose_monitor() {
+    local saved="" choice
+    [[ -r "$MONITOR_FILE" ]] && saved="$(<"$MONITOR_FILE")"
+
+    if [[ -z "$MONITOR_CHOICE" && -n "$saved" ]]; then
+        MONITOR_CHOICE="$saved"
+    elif [[ -z "$MONITOR_CHOICE" && ! -t 0 ]]; then
+        return 0   # no terminal to ask: install nothing; hypr-monitor uses what's there
+    elif [[ -z "$MONITOR_CHOICE" ]]; then
+        echo "Which system monitor should the Waybar CPU / RAM click open?"
+        echo "  1) btop: graphs for CPU, memory, disks, network; follows the theme"
+        echo "  2) htop: the classic process list"
+        while :; do
+            read -r -p "Choose [1]: " choice
+            case "${choice:-1}" in
+                1) MONITOR_CHOICE=btop; break ;;
+                2) MONITOR_CHOICE=htop; break ;;
+                *) echo "Enter 1 or 2." ;;
+            esac
+        done
+        echo
+    fi
+
+    case "$MONITOR_CHOICE" in
+        btop|htop) ;;
+        *) die "Unknown monitor: $MONITOR_CHOICE (choose: btop htop)" ;;
+    esac
+    if [[ "$MONITOR_CHOICE" != "$saved" ]] && (( !DRY_RUN )); then
+        mkdir -p "$STATE_DIR"
+        printf '%s\n' "$MONITOR_CHOICE" > "$MONITOR_FILE"
+    fi
+    EXTRA_PACKAGES+=("$MONITOR_CHOICE")   # same package name on Ubuntu and Fedora
 }
 
 # ---------------------------------------------------------------------------
@@ -616,6 +660,7 @@ suggest_session() {
 (( DRY_RUN )) && log "Dry run: nothing will be changed."
 choose_distro
 choose_editor
+choose_monitor
 install_packages
 install_fonts
 link_dotfiles

@@ -64,12 +64,13 @@ hl.window_rule({
     center = true,
 })
 
+-- System monitor (btop or htop, hypr-monitor): roomy enough for btop's graphs.
 hl.window_rule({
-    name  = "float-htop",
+    name  = "float-system-monitor",
     match = { class = "^hypr-top$" },
 
     float  = true,
-    size   = "1000 640",
+    size   = "1100 700",
     center = true,
 })
 

@@ -48,7 +48,6 @@ fontconfig
 kitty
 waybar
 nautilus
-htop
 # Audio mixer (Waybar right-click on volume/mic), opens in kitty
 # (Fedora has no pulsemixer; hypr-mixer uses wiremix instead)
 wiremix

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# System monitor (Waybar CPU / RAM click): opens the one chosen at install
+# (./install.sh --monitor btop|htop) in kitty, class hypr-top (floated by
+# rules.lua). Without a choice: btop if installed, else htop.
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/yonko/monitor"
+choice="$(cat "$STATE" 2>/dev/null)"
+
+for app in "$choice" btop htop; do
+    [[ -n "$app" ]] && command -v "$app" >/dev/null && exec kitty --class hypr-top -e "$app"
+done
+notify-send -a hypr-monitor "No system monitor installed" "Install btop or htop." 2>/dev/null
+exit 1
