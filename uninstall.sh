@@ -433,7 +433,7 @@ finish_log() {
     if (( PACKAGES_REMOVED && REINSTALLED )); then
         # Fully reverted: nothing left to track (incl. remembered choices).
         rm "$STATE_LOG"
-        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps" "$STATE_DIR/login"
+        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps" "$STATE_DIR/login" "$STATE_DIR/displays.json"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still finish the job.
@@ -464,11 +464,21 @@ clean_theme() {
     fi
 }
 
+# Display settings kept in the display menu (yonko-displays): a generated
+# file next to the Hyprland config, outside the repo.
+clean_displays() {
+    local f="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/yonko-displays.lua"
+    [[ -f "$f" ]] || return 0
+    log "Removing ${f/#$HOME/\~} (saved display settings)"
+    run rm "$f"
+}
+
 (( DRY_RUN )) && log "Dry run: nothing will be changed."
 if [[ ! -f "$STATE_LOG" ]]; then
     warn "No change log at $STATE_LOG."
     warn "Removing repo symlinks and restoring the newest .bak files only; packages are left alone."
     clean_theme
+    clean_displays
     unlink_all
     restore_latest_backups
     reload_hyprland
@@ -477,6 +487,7 @@ if [[ ! -f "$STATE_LOG" ]]; then
 fi
 
 clean_theme
+clean_displays
 unlink_all
 restore_backups
 restore_defaults

@@ -89,6 +89,7 @@ terminal).
 | SUPER + Escape | power menu (lock, log out, restart, shut down) |
 | SUPER + M | exit Hyprland |
 | SUPER + SHIFT + T | switch light / dark theme |
+| SUPER + SHIFT + P | displays: layout, resolution, scale, rotation |
 | SUPER + SHIFT + R | reload all configs |
 | Media keys | volume, mic mute, brightness, play / pause / next / previous |
 
@@ -297,7 +298,8 @@ installer swaps the old links for the `yonko-*` ones. From then on it's
 ```
 
 Reverts exactly what `install.sh` recorded, newest first, back to how the
-system was before: removes the generated theme files, removes symlinks that
+system was before: removes the generated theme files and saved display
+settings, removes symlinks that
 point into this repo (nothing else), moves backed-up files back (your old
 Hyprland config included), removes `user.lua` if you never edited it, removes
 folders it created (if empty) and the Nerd Font it downloaded, puts back your
@@ -389,6 +391,32 @@ backdrop. It runs only while open.
   path.
 - **Power modal** (SUPER + Escape or the Waybar power icon, `yonko-power menu`):
   see Waybar above.
+- **Displays** (SUPER + SHIFT + P, `yonko-displays`): see below.
+
+### Displays
+
+`yonko-displays` sets up your monitors without editing config. On top: quick
+layouts (with more than one screen): **Extend** (side by side), **Mirror**
+(the laptop screen, or the focused one, on every screen) and **Only** one screen.
+Below them, one row per screen: pick it to change its resolution and refresh
+rate, scale, rotation, position (left of / right of / above / below another
+screen), mirror another screen, or turn it off or on.
+
+Every change applies at once, then asks **Keep these settings?**. With no
+answer it reverts after 10 seconds, so a mode your screen can't show, or a
+layout you can't see, fixes itself.
+
+Kept settings are saved per screen model, so a monitor gets them back on any
+port or dock, and are loaded at login from `~/.config/hypr/yonko-displays.lua`
+(generated, outside the repo; loaded after `hosts/<hostname>.lua`, before
+`user.lua`). Turning a screen off and mirroring last until the next login or
+replug, so a laptop never boots with its only screen off. **Forget saved
+settings** in the menu (or `yonko-displays reset`) goes back to the config's.
+
+```sh
+yonko-displays status              # screens, settings, positions
+yonko-displays layout extend       # or: mirror, only "Laptop screen"
+```
 
 ## Notifications
 
@@ -560,6 +588,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `yonko-calc` | calculator menu |
 | `yonko-windows` | window switcher |
 | `yonko-wifi` | Wi-Fi menu |
+| `yonko-displays` | display menu: layouts, resolution, scale, rotation, position (`status`, `layout`, `reset`) |
 | `yonko-internet` | internet status for Waybar |
 | `yonko-notify` | notification controls (do-not-disturb, dismiss, restore) for mako, dunst or swaync |
 | `yonko-dropdown` | drop-down terminal toggle |
@@ -600,7 +629,8 @@ Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
 ### Per-machine settings
 
 `hosts/<hostname>.lua` is loaded after every other module, so it can override
-anything (monitors, input, gaps...). Machines without one use the generic
+anything (monitors, input, gaps...). For monitors, the display menu
+(SUPER + SHIFT + P) is easier, and its saved settings win over the host file. Machines without one use the generic
 config. To add a machine, create `hypr/.config/hypr/hosts/$(hostname).lua`, e.g.:
 
 ```lua

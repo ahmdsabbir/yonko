@@ -25,6 +25,13 @@ require("modules.rules")
 -- Machine-specific overrides: hosts/<hostname>.lua
 require("modules.host")
 
+-- Display settings kept in the display menu (yonko-displays, SUPER+SHIFT+P):
+-- ~/.config/hypr/yonko-displays.lua, generated, not part of these dotfiles.
+package.loaded["yonko-displays"] = nil
+if package.searchpath("yonko-displays", package.path) then
+    require("yonko-displays")
+end
+
 -- Your own settings: ~/.config/hypr/user.lua (keep last, so it wins).
 -- Not part of these dotfiles: install.sh creates it once and never
 -- overwrites it, so `yonko-update` can't clash with your edits.

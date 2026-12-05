@@ -107,6 +107,7 @@ bind(mainMod .. " + Escape",    run(bin .. "yonko-power menu"),    "System: Powe
 bind(mainMod .. " + M",         run("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"),
                                                                   "System: Exit Hyprland")
 bind(mainMod .. " + SHIFT + T", run(bin .. "yonko-theme toggle"),  "System: Switch light / dark theme")
+bind(mainMod .. " + SHIFT + P", run(bin .. "yonko-displays"),     "System: Displays (layout, resolution, scale)")
 bind(mainMod .. " + SHIFT + R", run(bin .. "yonko-reload"),        "System: Reload all configs")
 
 -- --- Media keys (work on the lock screen too) -------------------------------------
