@@ -55,6 +55,12 @@ hl.config({
 
         -- How much to darken behind layers with dim_around (the launcher).
         dim_around = look.dim_around,
+
+        -- Mute unfocused windows with a light dark overlay so the focused one
+        -- stands out beyond its border. A flat overlay, so it costs ~nothing.
+        -- Strength per theme (themes/*.lua); a theme without one: off.
+        dim_inactive = (look.dim_inactive or 0) > 0,
+        dim_strength = look.dim_inactive or 0.5,
     },
 
     animations = {
