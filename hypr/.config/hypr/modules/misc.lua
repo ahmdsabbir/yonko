@@ -5,7 +5,8 @@ local theme = require("modules.theme")
 hl.config({
     misc = {
         -- Plain theme-colored background instead of the default wallpaper/logo:
-        -- nothing extra to render, and no wallpaper daemon needed.
+        -- nothing extra to render, and no wallpaper daemon needed. Wallpapers
+        -- are optional (yonko-wallpaper, hyprpaper): the image covers this.
         force_default_wallpaper  = 0,
         disable_hyprland_logo    = true,
         disable_splash_rendering = true,

@@ -89,6 +89,7 @@ terminal).
 | SUPER + Escape | power menu (lock, log out, restart, shut down) |
 | SUPER + M | exit Hyprland |
 | SUPER + SHIFT + T | switch light / dark theme |
+| SUPER + W | next wallpaper (if wallpapers are on) |
 | SUPER + I | settings: theme, displays, apps, updates... |
 | SUPER + SHIFT + P | displays: layout, resolution, scale, rotation |
 | SUPER + SHIFT + R | reload all configs |
@@ -115,7 +116,9 @@ cd ~/yonko
 3. Asks which app should open text files (GNOME Text Editor, Neovim in a
    terminal window, or keep the current one) and which system monitor the
    Waybar CPU / RAM click opens (btop, which follows the theme, or htop).
-   Both are asked once and remembered.
+   Then whether you want wallpapers: none (the plain theme color, as before;
+   the default) or hyprpaper with your images ([Wallpaper](#wallpaper)).
+   All asked once and remembered.
 4. Looks for apps you already have for each job and asks what to do
    ([Your own apps](#your-own-apps)).
 5. **Shows the plan and asks before changing anything**: packages to install,
@@ -149,6 +152,7 @@ yours doesn't ask), and records every change in
 | `--distro NAME` | `ubuntu`, `arch`, `fedora`, `none` or `auto` (detected); skips the menu |
 | `--editor NAME` | `gnome`, `nvim` or `keep`: text editor; skips the question (and changes the remembered answer) |
 | `--monitor NAME` | `btop` or `htop`: system monitor; skips the question (and changes the remembered answer) |
+| `--wallpaper yes\|no` | wallpapers with hyprpaper, or the plain theme color (`no`); skips the question (and changes the remembered answer) |
 | `--no-packages` | same as `--distro none`: install nothing, only link dotfiles |
 | `--no-login-screen` | don't set up the login screen on a machine without one (remembered) |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
@@ -406,6 +410,7 @@ current value:
 | Row | Does |
 | --- | --- |
 | Theme | light / dark |
+| Wallpaper | off (the plain theme color), next / previous, choose an image, open the folder; offers to install hyprpaper if it's missing |
 | Displays | opens the display menu (below) |
 | Wi-Fi | opens the Wi-Fi menu (shown with NetworkManager) |
 | Sound | opens the mixer |
@@ -498,6 +503,28 @@ hypridle, started with Hyprland:
 Video playback pauses the timer. Suspend is off by default (commented out in
 `hypridle.conf`). `misc.allow_session_lock_restore` lets a new hyprlock take
 over if one ever crashes.
+
+## Wallpaper
+
+Off by default: the desktop is the plain theme color, and nothing extra runs.
+Wallpapers are optional, with [hyprpaper](https://github.com/hyprwm/hyprpaper):
+say yes at install (`./install.sh --wallpaper yes`, which installs it), or
+in **Settings → Wallpaper** (SUPER + I), which offers to install it.
+
+Images come from `~/Pictures/Wallpapers` (jpg, png, webp); the same image
+shows on every screen. SUPER + W shows the next one; Settings → Wallpaper
+also has previous, a list to choose from, and **Turn off**, back to the plain
+color. The image you last picked comes back at login.
+
+```sh
+yonko-wallpaper next              # or SUPER + W; also: prev
+yonko-wallpaper set ~/Pictures/Wallpapers/forest.jpg
+yonko-wallpaper off               # the plain theme color again (on: back)
+```
+
+hyprpaper's config is generated in `~/.local/state/yonko/hyprpaper.conf`,
+not in the repo or `~/.config/hypr`. `uninstall.sh` stops it and removes
+hyprpaper if the installer installed it.
 
 ## Themes
 
@@ -619,6 +646,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | --- | --- |
 | `yonko-reload` | verify + reload Hyprland, Waybar, kitty, mako, hypridle (`-q` quiet, `-n` notify) |
 | `yonko-theme` | switch / re-generate themes |
+| `yonko-wallpaper` | optional wallpapers with hyprpaper: `next`, `prev`, `set FILE`, `on`, `off` |
 | `yonko-power` | power modal (`menu`), or `lock` / `logout` / `reboot` / `shutdown` (`--yes` skips confirming) |
 | `yonko-screenshot` | screenshots (area, screen, window, all, menu) and `text` (OCR) |
 | `yonko-clipboard` | clipboard history menu |

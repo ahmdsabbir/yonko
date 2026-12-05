@@ -23,6 +23,11 @@ hl.on("hyprland.start", function ()
 
     start_once("bar")
 
+    -- Wallpaper (hyprpaper), if turned on (install.sh --wallpaper yes, or the
+    -- settings menu); SUPER+W switches it. Otherwise does nothing: the
+    -- background stays the plain theme color.
+    hl.exec_cmd("$HOME/.local/bin/yonko-wallpaper restore")
+
     -- Started here rather than on first use, so it, and not another installed
     -- notification daemon, receives notifications.
     start_once("notifications")

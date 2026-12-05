@@ -433,7 +433,8 @@ finish_log() {
     if (( PACKAGES_REMOVED && REINSTALLED )); then
         # Fully reverted: nothing left to track (incl. remembered choices).
         rm "$STATE_LOG"
-        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps" "$STATE_DIR/login" "$STATE_DIR/displays.json"
+        rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps" "$STATE_DIR/login" "$STATE_DIR/displays.json" \
+            "$STATE_DIR/wallpaper" "$STATE_DIR/wallpaper-current" "$STATE_DIR/hyprpaper.conf"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still finish the job.
@@ -464,6 +465,14 @@ clean_theme() {
     fi
 }
 
+# Wallpaper: stop the hyprpaper yonko started (only that one: its config is
+# in yonko's state folder), so the plain background is back.
+stop_wallpaper() {
+    (( DRY_RUN )) && return 0
+    pkill -f "hyprpaper -c $STATE_DIR/hyprpaper.conf" 2>/dev/null && log "Stopped the wallpaper (hyprpaper)."
+    return 0
+}
+
 # Display settings kept in the display menu (yonko-displays): a generated
 # file next to the Hyprland config, outside the repo.
 clean_displays() {
@@ -479,6 +488,7 @@ if [[ ! -f "$STATE_LOG" ]]; then
     warn "Removing repo symlinks and restoring the newest .bak files only; packages are left alone."
     clean_theme
     clean_displays
+    stop_wallpaper
     unlink_all
     restore_latest_backups
     reload_hyprland
@@ -488,6 +498,7 @@ fi
 
 clean_theme
 clean_displays
+stop_wallpaper
 unlink_all
 restore_backups
 restore_defaults

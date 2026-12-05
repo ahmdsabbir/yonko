@@ -15,6 +15,9 @@
 #                   the first install, then remembered.
 #   --monitor NAME  btop | htop: system monitor (Waybar CPU/RAM click). Asked
 #                   on the first install, then remembered.
+#   --wallpaper yes|no  Wallpapers with hyprpaper (SUPER+W: next image from
+#                   ~/Pictures/Wallpapers), or the plain theme color (no, the
+#                   default). Asked on the first install, then remembered.
 #   --no-packages   Same as --distro none: install nothing, only link dotfiles.
 #   --no-login-screen  Don't set up yonko's login screen (greetd + tuigreet)
 #                   on a machine without one. Remembered.
@@ -57,6 +60,9 @@ EDITOR_CHOICE=""
 EDITOR_FILE="$STATE_DIR/editor"   # the remembered --editor answer
 MONITOR_CHOICE=""
 MONITOR_FILE="$STATE_DIR/monitor" # the remembered --monitor answer (read by yonko-monitor, yonko-theme)
+WALLPAPER_CHOICE=""
+WALLPAPER_FILE="$STATE_DIR/wallpaper"   # the remembered --wallpaper answer (read by yonko-wallpaper)
+WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
 LOGIN_CHOICE=""
 LOGIN_FILE="$STATE_DIR/login"     # "none" after --no-login-screen
 EXTRA_PACKAGES=()                 # installed along with packages.<distro>.txt
@@ -106,7 +112,7 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -119,6 +125,8 @@ while (( $# )); do
         --editor=*)    EDITOR_CHOICE="${1#*=}" ;;
         --monitor)     [[ $# -ge 2 ]] || die "--monitor needs a value"; MONITOR_CHOICE="$2"; shift ;;
         --monitor=*)   MONITOR_CHOICE="${1#*=}" ;;
+        --wallpaper)   [[ $# -ge 2 ]] || die "--wallpaper needs a value"; WALLPAPER_CHOICE="$2"; shift ;;
+        --wallpaper=*) WALLPAPER_CHOICE="${1#*=}" ;;
         --no-packages) DISTRO="none" ;;
         --no-login-screen) LOGIN_CHOICE=none ;;
         -h|--help)     usage; exit 0 ;;
@@ -867,6 +875,64 @@ choose_monitor() {
 }
 
 # ---------------------------------------------------------------------------
+# Wallpaper (optional: hyprpaper, SUPER+W)
+# ---------------------------------------------------------------------------
+
+choose_wallpaper() {
+    local saved=""
+    [[ -r "$WALLPAPER_FILE" ]] && saved="$(<"$WALLPAPER_FILE")"
+
+    if [[ -z "$WALLPAPER_CHOICE" && -n "$saved" ]]; then
+        WALLPAPER_CHOICE="$saved"
+    elif [[ -z "$WALLPAPER_CHOICE" ]] && ! can_ask; then
+        return 0   # no one to ask: no wallpaper (the plain theme color); asked next time
+    elif [[ -z "$WALLPAPER_CHOICE" ]]; then
+        pick 1 "Wallpaper?" \
+            "None: the plain theme color (nothing extra runs)" \
+            "Wallpapers with hyprpaper: images from ~/Pictures/Wallpapers, SUPER+W for the next"
+        case "$PICK" in 1) WALLPAPER_CHOICE=no ;; 2) WALLPAPER_CHOICE=yes ;; esac
+    fi
+
+    case "$WALLPAPER_CHOICE" in
+        yes|no) ;;
+        *) die "Unknown --wallpaper value: $WALLPAPER_CHOICE (choose: yes no)" ;;
+    esac
+    if [[ "$WALLPAPER_CHOICE" != "$saved" ]] && (( !DRY_RUN )); then
+        mkdir -p "$STATE_DIR"
+        printf '%s\n' "$WALLPAPER_CHOICE" > "$WALLPAPER_FILE"
+    fi
+    [[ "$WALLPAPER_CHOICE" == yes ]] && EXTRA_PACKAGES+=(hyprpaper)   # same name on Ubuntu and Fedora
+    return 0
+}
+
+# Create the folder SUPER+W cycles through (recorded), and show the wallpaper
+# now if Hyprland is running; or stop hyprpaper if wallpapers were turned off.
+setup_wallpaper() {
+    [[ -n "$WALLPAPER_CHOICE" ]] || return 0
+    local wallpaper="$REPO/bin/.local/bin/yonko-wallpaper"
+    if [[ "$WALLPAPER_CHOICE" == no ]]; then
+        (( DRY_RUN )) || pkill -x hyprpaper 2>/dev/null || true
+        return 0
+    fi
+    local d made=()
+    for d in "$WALLPAPER_DIR" "${WALLPAPER_DIR%/*}"; do
+        [[ -d "$d" ]] || made=("$d" "${made[@]}")
+    done
+    for d in "${made[@]}"; do
+        run mkdir -p "$d"
+        record mkdir "$d"
+    done
+    (( DRY_RUN )) && return 0
+    if ! command -v hyprpaper >/dev/null; then
+        warn "hyprpaper isn't installed, so no wallpaper yet (install it, then: yonko-wallpaper on)."
+    elif [[ -z "$("$wallpaper" list | head -n1)" ]]; then
+        log "Put wallpapers (jpg, png, webp) in ${WALLPAPER_DIR/#$HOME/\~}, then press SUPER+W."
+    elif [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+        "$wallpaper" restore || true
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # Login screen (greetd + tuigreet), only where there is none
 # ---------------------------------------------------------------------------
 
@@ -1466,6 +1532,7 @@ choose_distro
 load_package_list
 choose_editor
 choose_monitor
+choose_wallpaper
 decide_login
 decide_apps
 plan_packages
@@ -1483,6 +1550,7 @@ uninstall_yours
 generate_theme
 set_default_editor
 start_apps
+setup_wallpaper
 reload_hyprland
 suggest_user_lua
 suggest_prompt

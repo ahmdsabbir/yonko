@@ -7,6 +7,8 @@ Usage: yonko-settings                 the menu
        yonko-settings set KEY VALUE   change one
 
 Keys:  theme             light | dark (yonko-theme list)
+       wallpaper         off | on | next | prev | an image file
+                         (off = the plain theme color; needs hyprpaper)
        notifications     on | dnd (do not disturb)
        editor            gnome | nvim (opens text files)
        system-monitor    btop | htop (Waybar CPU / RAM click)
@@ -166,6 +168,39 @@ def dnd():
         return json.loads(sh(os.path.join(BIN, "yonko-notify"), "status") or "{}").get("class") == "dnd"
     except json.JSONDecodeError:
         return False
+
+
+WALLPAPER = os.path.join(BIN, "yonko-wallpaper")
+WALLPAPER_DIR = os.path.join(HOME, "Pictures", "Wallpapers")
+
+
+def wallpaper_status():
+    """on | off | not-installed"""
+    return sh(WALLPAPER, "status") or "not-installed"
+
+
+def wallpaper():
+    """Value for the menu / get: off, not installed, or the image name."""
+    status = wallpaper_status()
+    if status == "not-installed":
+        return "off (hyprpaper not installed)"
+    if status == "off":
+        return "off"
+    cur = sh(WALLPAPER, "current")
+    return os.path.basename(cur) if cur else "on, no images yet"
+
+
+def set_wallpaper(value):
+    if value in ("on", "off", "next", "prev"):
+        if value != "off" and wallpaper_status() == "not-installed":
+            raise ValueError("hyprpaper isn't installed: run ./install.sh --wallpaper yes")
+        r = subprocess.run([WALLPAPER, value], capture_output=True, text=True)
+    elif os.path.isfile(value):
+        r = subprocess.run([WALLPAPER, "set", value], capture_output=True, text=True)
+    else:
+        raise ValueError("choose: off | on | next | prev | an image file")
+    if r.returncode != 0 and r.stderr.strip():
+        raise ValueError(r.stderr.strip().removeprefix("yonko-wallpaper: "))
 
 
 def apps():
@@ -442,6 +477,10 @@ def set_system_monitor(choice):
 def get(key):
     if key == "theme":
         return theme()
+    if key == "wallpaper":
+        if wallpaper_status() != "on":
+            return "off"
+        return sh(WALLPAPER, "current") or "on"
     if key == "notifications":
         return "dnd" if dnd() else "on"
     if key == "editor":
@@ -460,6 +499,8 @@ def get(key):
 def set_(key, value):
     if key == "theme":
         set_theme(value)
+    elif key == "wallpaper":
+        set_wallpaper(value)
     elif key == "notifications":
         if value not in ("on", "dnd", "off"):
             raise ValueError("choose: on | dnd")
@@ -479,7 +520,7 @@ def set_(key, value):
 
 
 def show():
-    keys = ["theme", "displays", "notifications", "editor", "system-monitor", "login"] + ["app." + j for j in JOBS]
+    keys = ["theme", "wallpaper", "displays", "notifications", "editor", "system-monitor", "login"] + ["app." + j for j in JOBS]
     for k in keys:
         print("%-18s %s" % (k, get(k) or '""'))
 
@@ -538,6 +579,7 @@ def menu():
         items = []   # (row, action)
 
         items.append((row("󰔎", "Theme", theme().capitalize()), "theme"))
+        items.append((row("󰸉", "Wallpaper", wallpaper()), "wallpaper"))
         items.append((row("󰍹", "Displays", displays_summary(mons)), "displays"))
         w = wifi()
         if w is not None:
@@ -585,6 +627,8 @@ def act(action):
         pick = choose("theme", "Theme", [(n, n.capitalize()) for n in themes()], t)
         if pick and pick != t:
             set_theme(pick)
+    elif action == "wallpaper":
+        menu_wallpaper()
     elif action == "displays":
         run_tool(os.path.join(BIN, "yonko-displays"))
     elif action == "wifi":
@@ -621,6 +665,51 @@ def act(action):
         start("%s/yonko-reload -n" % BIN)
         return False
     return True
+
+
+def menu_wallpaper():
+    while True:
+        status = wallpaper_status()
+        images = sh(WALLPAPER, "list").splitlines()
+        rows, acts = [], []
+        if status == "not-installed":
+            rows.append("󰏗  Install hyprpaper to use wallpapers (opens a terminal)"); acts.append("install")
+        elif status == "off":
+            rows.append("󰸉  Turn on"); acts.append("on")
+        else:
+            if images:
+                rows += ["󰒭  Next", "󰒮  Previous", "󰋩  Choose an image..."]
+                acts += ["next", "prev", "choose"]
+            rows.append("󰸉  Turn off: the plain theme color"); acts.append("off")
+        rows.append("󰉋  Open the wallpaper folder"); acts.append("folder")
+        rows.append("󰁍  Back"); acts.append("back")
+
+        if status == "on":
+            mesg = "%d image%s in ~/Pictures/Wallpapers" % (len(images), "" if len(images) == 1 else "s") \
+                if images else "No images yet: put some (jpg, png, webp) in ~/Pictures/Wallpapers"
+        elif status == "off":
+            mesg = "Off: the background is the plain theme color"
+        else:
+            mesg = "Wallpapers need hyprpaper; without it the background is the plain theme color"
+        idx = rofi(rows, "wallpaper", "Wallpaper · %s" % wallpaper(), 0, esc(mesg))
+        if idx is None or acts[idx] == "back":
+            return
+        act = acts[idx]
+        if act == "install":
+            start("%s/yonko-term --class yonko-update -- bash -c '%s/install.sh --wallpaper yes; echo; "
+                  "read -rsn1 -p \"Done. Press any key to close.\"'" % (BIN, REPO))
+            return
+        if act == "folder":
+            os.makedirs(WALLPAPER_DIR, exist_ok=True)
+            start("xdg-open '%s'" % WALLPAPER_DIR)
+            return
+        if act == "choose":
+            cur = sh(WALLPAPER, "current")
+            pick = choose("image", "Choose a wallpaper", [(p, os.path.basename(p)) for p in images], cur)
+            if pick:
+                set_wallpaper(pick)
+            continue
+        set_wallpaper(act)
 
 
 def menu_apps():
