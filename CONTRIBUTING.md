@@ -86,3 +86,6 @@ in the PR and why: that's a conversation, not an automatic no.
     The PR description lists what you tested and on what.
 20. **Clean commits:** clear messages saying what and why, your real name
     and email as author, no reformatting of lines you didn't change.
+21. **Changelog:** add a line for anything users notice under
+    `## Unreleased` in `CHANGELOG.md`. Don't change `VERSION`: the
+    maintainer sets the version (and the `vX.Y.Z` tag) when releasing.

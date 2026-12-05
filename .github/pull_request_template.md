@@ -22,4 +22,5 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the full rules.
 - [ ] Scripts named `yonko-*` with a `Usage:` header; keybinds described
 - [ ] New settings appear in `yonko-settings`
 - [ ] README updated
+- [ ] `CHANGELOG.md`: a line under "Unreleased" (don't change `VERSION`)
 - [ ] `bash -n` / `Hyprland --verify-config` / `./install.sh --dry-run` pass

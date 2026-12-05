@@ -6,7 +6,8 @@ Usage: yonko-settings                 the menu
        yonko-settings get KEY         one value
        yonko-settings set KEY VALUE   change one
 
-Keys:  theme             light | dark (yonko-theme list)
+Keys:  version           yonko's version (shown only)
+       theme             light | dark (yonko-theme list)
        wallpaper         off | on | next | prev | an image file
                          (off = the plain theme color; needs hyprpaper)
        notifications     on | dnd (do not disturb)
@@ -157,6 +158,14 @@ def in_hyprland():
 # --------------------------------------------------------------------------
 # Settings: read
 # --------------------------------------------------------------------------
+
+def yonko_version():
+    try:
+        with open(os.path.join(REPO, "VERSION")) as f:
+            return f.read().strip()
+    except OSError:
+        return "unknown"
+
 
 def themes():
     return sh(os.path.join(BIN, "yonko-theme"), "list").split()
@@ -486,6 +495,8 @@ def set_system_monitor(choice):
 # --------------------------------------------------------------------------
 
 def get(key):
+    if key == "version":
+        return yonko_version()
     if key == "theme":
         return theme()
     if key == "wallpaper":
@@ -526,14 +537,14 @@ def set_(key, value):
         note = set_app(key[4:], value)
         if note:
             print(note)
-    elif key in ("displays", "login", "bluetooth"):
+    elif key in ("displays", "login", "bluetooth", "version"):
         raise ValueError("%s can't be set here (see --help)" % key)
     else:
         raise KeyError(key)
 
 
 def show():
-    keys = ["theme", "wallpaper", "displays", "notifications", "editor", "system-monitor", "login", "bluetooth"] + ["app." + j for j in JOBS]
+    keys = ["version", "theme", "wallpaper", "displays", "notifications", "editor", "system-monitor", "login", "bluetooth"] + ["app." + j for j in JOBS]
     for k in keys:
         print("%-18s %s" % (k, get(k) or '""'))
 
@@ -616,7 +627,7 @@ def menu():
         items.append((row("󰚰", "Update yonko"), "update"))
         items.append((row("󰑓", "Reload everything"), "reload"))
 
-        version = sh("git", "-C", REPO, "log", "-1", "--format=%h %cs")
+        version = "%s (%s)" % (yonko_version(), sh("git", "-C", REPO, "log", "-1", "--format=%h"))
         hypr = sh("hyprctl", "version", "-j")
         try:
             hypr = json.loads(hypr).get("tag", "").lstrip("v")

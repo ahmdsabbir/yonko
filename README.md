@@ -9,7 +9,7 @@ it adds the look on top. It shows you everything before changing anything, asks
 before replacing apps you already have, and `uninstall.sh` puts the system
 back the way it was.
 
-> Work in progress.
+> Work in progress. Version **0.0.1** ([what's new](CHANGELOG.md)).
 
 | Light | Dark |
 | --- | --- |
@@ -307,9 +307,14 @@ pull. `yonko-update` does the pull and everything around it:
 
 ```sh
 yonko-update            # pull, then re-run install.sh (new packages, links, theme, reload)
-yonko-update --check    # only list new commits
+yonko-update --check    # only show what's new: the new version (if any) and commits
 yonko-update --no-packages
 ```
+
+Versions are in [`VERSION`](VERSION) and [`CHANGELOG.md`](CHANGELOG.md):
+`yonko-update` says when it brings a new one (`yonko 0.0.1 -> 0.0.2`), and
+**Settings** (SUPER + I) shows the current one on top. Each version is also
+a git tag (`v0.0.1`), so `git checkout v0.0.1` gets exactly that release.
 
 It stops without changing anything if files were edited on that machine
 (commit or stash them first) or if the machine has commits that aren't pushed.

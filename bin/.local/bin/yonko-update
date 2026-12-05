@@ -47,11 +47,20 @@ main() {
     ahead="$(git rev-list --count '@{u}..HEAD')"
 
     if (( behind == 0 )); then
-        log "Already up to date."
+        log "Already up to date: yonko $(cat VERSION 2>/dev/null || echo unknown)."
         (( ahead )) && log "This machine has $ahead commit(s) not pushed yet (git push)."
         return 0
     fi
 
+    # Version: VERSION in the repo, now and upstream.
+    local have_v new_v
+    have_v="$(cat VERSION 2>/dev/null || echo unknown)"
+    new_v="$(git show '@{u}:VERSION' 2>/dev/null || echo "$have_v")"
+    if [[ "$new_v" != "$have_v" ]]; then
+        log "New version: yonko $have_v -> $new_v (what's new: CHANGELOG.md)"
+    else
+        log "yonko $have_v, with fixes since"
+    fi
     log "$behind new commit(s):"
     git --no-pager log --format='   %h %s (%cr)' 'HEAD..@{u}'
     (( check )) && return 0
@@ -64,7 +73,7 @@ main() {
         || die "This machine has $ahead commit(s) that aren't upstream. Run: git -C $repo pull --rebase, then: ./install.sh"
 
     git pull --quiet --ff-only || die "git pull failed."
-    log "Updated to $(git --no-pager log -1 --format='%h %s')"
+    log "Updated to yonko $(cat VERSION 2>/dev/null) ($(git --no-pager log -1 --format='%h %s'))"
 
     # A fresh process reads the just-pulled install.sh.
     exec "$repo/install.sh" --distro "$distro"

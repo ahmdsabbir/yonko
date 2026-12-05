@@ -1676,6 +1676,7 @@ suggest_session() {
     fi
 }
 
+log "yonko $(cat "$REPO/VERSION" 2>/dev/null || echo "(no VERSION file)")"
 (( DRY_RUN )) && log "Dry run: nothing will be changed."
 check_hyprland
 choose_distro
