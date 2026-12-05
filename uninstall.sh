@@ -253,6 +253,15 @@ restore_login() {
 # 3c. Turn your own apps back on (systemd user units install.sh disabled)
 # ---------------------------------------------------------------------------
 
+# System services install.sh turned on (the Bluetooth service): off again.
+restore_sysenable() {
+    local type unit
+    while IFS=$'\t' read -r type unit; do
+        log "Turning off $unit (turned on by install.sh)"
+        run sudo systemctl disable --now "$unit" || warn "Couldn't turn off $unit; run: sudo systemctl disable --now $unit"
+    done < <(entries sysenable)
+}
+
 restore_units() {
     local type unit
     while IFS=$'\t' read -r type unit; do
@@ -506,6 +515,7 @@ restore_login
 remove_fonts
 remove_dirs
 remove_packages
+restore_sysenable
 restore_units
 finish_log
 reload_hyprland

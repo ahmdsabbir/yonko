@@ -14,9 +14,10 @@ Keys:  theme             light | dark (yonko-theme list)
        system-monitor    btop | htop (Waybar CPU / RAM click)
        app.JOB           the app for a job, e.g. app.terminal foot
                          (jobs: terminal filemanager launcher screenshot lock
-                         notifications bar idle polkit; "" = nothing)
-       displays, login   shown only: change displays in the menu or with
-                         yonko-displays; the login screen with install.sh
+                         notifications bar idle polkit bluetooth; "" = nothing)
+       displays, login,  shown only: change displays in the menu or with
+       bluetooth         yonko-displays, Bluetooth with yonko-bluetooth, the
+                         login screen with install.sh
 
 Changes apply at once and are kept in ~/.local/state/yonko (the same files
 install.sh writes), never in the repo, so yonko-update keeps working.
@@ -40,21 +41,22 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.r
 
 # Same tables as install.sh (JOBS, JOB_LABEL, OURS, ALTS, ALT_CMD): keep in sync.
 JOBS = ["terminal", "filemanager", "launcher", "screenshot", "lock",
-        "notifications", "bar", "idle", "polkit"]
+        "notifications", "bar", "idle", "polkit", "bluetooth"]
 JOB_LABEL = {
     "terminal": "Terminal", "filemanager": "File manager", "launcher": "App launcher",
     "screenshot": "Screenshot editor", "lock": "Lock screen", "notifications": "Notifications",
     "bar": "Bar", "idle": "Idle (dim, lock)", "polkit": "Password prompts",
+    "bluetooth": "Bluetooth manager",
 }
 JOB_ICON = {
     "terminal": "󰆍", "filemanager": "󰉋", "launcher": "󰀻", "screenshot": "󰹑", "lock": "󰌾",
-    "notifications": "󰂚", "bar": "󰕮", "idle": "󰒲", "polkit": "󰟵",
+    "notifications": "󰂚", "bar": "󰕮", "idle": "󰒲", "polkit": "󰟵", "bluetooth": "󰂯",
 }
 CLASH_JOBS = {"notifications", "bar", "idle", "polkit"}   # one at a time: restarted on change
 OURS = {
     "terminal": "kitty", "filemanager": "nautilus", "launcher": "rofi -show drun",
     "screenshot": "swappy", "lock": "hyprlock", "notifications": "mako", "bar": "waybar",
-    "idle": "hypridle", "polkit": "hyprpolkitagent",
+    "idle": "hypridle", "polkit": "hyprpolkitagent", "bluetooth": "bluetui",
 }
 ALTS = {
     "terminal": "foot alacritty wezterm ghostty konsole gnome-terminal ptyxis xfce4-terminal tilix terminator",
@@ -65,6 +67,7 @@ ALTS = {
     "notifications": "dunst swaync fnott",
     "bar": "hyprpanel ironbar nwg-panel eww ags quickshell",
     "idle": "swayidle",
+    "bluetooth": "blueman-manager overskride",
     "polkit": "/usr/libexec/polkit-gnome-authentication-agent-1 /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 "
               "/usr/libexec/polkit-kde-authentication-agent-1 /usr/lib/*/libexec/polkit-kde-authentication-agent-1 "
               "/usr/libexec/polkit-mate-authentication-agent-1 /usr/lib/*/polkit-mate/polkit-mate-authentication-agent-1 "
@@ -296,6 +299,14 @@ def wifi():
     return "not connected"
 
 
+def bluetooth():
+    """None without an adapter (row hidden), else off / on / connected: NAME."""
+    state = sh(os.path.join(BIN, "yonko-bluetooth"), "status")
+    if state in ("", "no-adapter"):
+        return None
+    return {"service-off": "off (service not running)"}.get(state, state)
+
+
 def sound():
     if not have("wpctl"):
         return None
@@ -491,6 +502,8 @@ def get(key):
         return login_screen()
     if key == "displays":
         return displays_summary(displays())
+    if key == "bluetooth":
+        return bluetooth() or "no adapter"
     if key.startswith("app.") and key[4:] in JOBS:
         return apps()[key[4:]]
     raise KeyError(key)
@@ -513,14 +526,14 @@ def set_(key, value):
         note = set_app(key[4:], value)
         if note:
             print(note)
-    elif key in ("displays", "login"):
+    elif key in ("displays", "login", "bluetooth"):
         raise ValueError("%s can't be set here (see --help)" % key)
     else:
         raise KeyError(key)
 
 
 def show():
-    keys = ["theme", "wallpaper", "displays", "notifications", "editor", "system-monitor", "login"] + ["app." + j for j in JOBS]
+    keys = ["theme", "wallpaper", "displays", "notifications", "editor", "system-monitor", "login", "bluetooth"] + ["app." + j for j in JOBS]
     for k in keys:
         print("%-18s %s" % (k, get(k) or '""'))
 
@@ -584,6 +597,9 @@ def menu():
         w = wifi()
         if w is not None:
             items.append((row("󰖩", "Wi-Fi", w), "wifi"))
+        b = bluetooth()
+        if b is not None:
+            items.append((row("󰂯", "Bluetooth", b), "bluetooth"))
         s = sound()
         if s is not None:
             items.append((row("󰕾", "Sound", s), "sound"))
@@ -633,6 +649,8 @@ def act(action):
         run_tool(os.path.join(BIN, "yonko-displays"))
     elif action == "wifi":
         run_tool(os.path.join(BIN, "yonko-wifi"))
+    elif action == "bluetooth":
+        run_tool(os.path.join(BIN, "yonko-bluetooth"))
     elif action == "sound":
         run_tool(os.path.join(BIN, "yonko-mixer"))
     elif action == "dnd":

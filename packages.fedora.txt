@@ -9,7 +9,8 @@
 # "@job" marks the app yonko uses for a job. If you already have another app
 # for that job, the installer asks: use ours, keep yours, or (where both can
 # run) keep both. Keeping yours skips the package. Jobs: terminal filemanager
-# launcher screenshot lock notifications bar idle polkit.
+# launcher screenshot lock notifications bar idle polkit (bluetooth:
+# bluetui is downloaded, not packaged).
 
 # Lock screen, idle (dim / lock / screens off), password prompts, color picker
 hyprlock            @lock
@@ -64,6 +65,10 @@ xdg-user-dirs
 glib2
 gsettings-desktop-schemas
 dconf
+
+# Bluetooth stack (bluetui, the Bluetooth manager, is downloaded by
+# install.sh on machines with an adapter)
+bluez
 
 # File search (SUPER+F)
 fd-find

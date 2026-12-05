@@ -55,6 +55,7 @@ whether to use ours, keep yours, or both ([Your own apps](#your-own-apps)).
 | Shell prompt    | zsh + oh-my-zsh, custom `yonko-zsh` theme |
 | File manager    | Nautilus *                             |
 | Password prompts | hyprpolkitagent *                     |
+| Bluetooth       | bluetui * (only with a Bluetooth adapter) |
 | Themes          | `yonko-theme` (light / dark)            |
 
 ## Keybindings
@@ -149,7 +150,9 @@ cd ~/yonko
    hyprpicker, hyprpolkitagent) come from wherever your Hyprland came from;
    if no repo has one, the plan lists it as skipped.
 7. Downloads the Nerd Font (FantasqueSansM, for icons) into
-   `~/.local/share/fonts` if it isn't installed.
+   `~/.local/share/fonts` if it isn't installed. On a machine with Bluetooth,
+   downloads bluetui ([Bluetooth](#bluetooth)) into `~/.local/bin`, checked
+   against its sha256, and turns the Bluetooth service on if it's off.
 8. Moves any existing file that would block a link to `<file>.bak.<timestamp>`
    (your old `hyprland.lua` too), then symlinks the dotfiles into `$HOME` with
    [GNU Stow](https://www.gnu.org/software/stow/).
@@ -199,6 +202,7 @@ asks before touching it:
 | Bar | Waybar | HyprPanel, ironbar, nwg-panel, eww, ags, quickshell | no |
 | Idle | hypridle | swayidle | no |
 | Password prompts | hyprpolkitagent | polkit-gnome, polkit-kde, lxpolkit... | no |
+| Bluetooth manager | bluetui | blueman, Overskride | yes |
 
 - **Both can run:** *use ours* (yours is uninstalled), *keep yours* (ours isn't
   installed; the shortcuts open yours), or *keep both* (shortcuts open ours).
@@ -380,6 +384,7 @@ CPU, RAM │ bell, settings, power.
 | Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Brightness | `60% 󰃟` (laptops only) | — | ±5% | — |
 | Network | Wi-Fi name + signal, or 󰈀 on Ethernet | Wi-Fi menu | — | network settings (nmtui) |
+| Bluetooth | `󰂯` on, `󰂲` off, `󰂱` connected (with the device's battery, e.g. `80% 󰂱`); hidden without Bluetooth (hover: connected devices) | Bluetooth manager | — | — |
 | Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 30 s) | re-check; opens the login page on captive portals | — | — |
 | Battery | laptops only: `76% 󰁿`, a bolt while charging, a plug on AC; bright at 25%, red at 10%, with a notification at each (hover: time left, power draw, health) | — | — | — |
 | Clock | `24/11 10:59` | — | — | — (hover: calendar) |
@@ -437,6 +442,7 @@ current value:
 | Wallpaper | off (the plain theme color), next / previous, choose an image, open the folder; offers to install hyprpaper if it's missing |
 | Displays | opens the display menu (below) |
 | Wi-Fi | opens the Wi-Fi menu (shown with NetworkManager) |
+| Bluetooth | off / on / the connected devices; opens the Bluetooth manager (shown with a Bluetooth adapter) |
 | Sound | opens the mixer |
 | Notifications | on / do not disturb (Enter toggles) |
 | Text editor | the app that opens text files: GNOME Text Editor or Neovim |
@@ -459,6 +465,26 @@ yonko-settings show                     # every setting and its value
 yonko-settings get theme
 yonko-settings set app.terminal foot    # keys: yonko-settings --help
 ```
+
+### Bluetooth
+
+[bluetui](https://github.com/pythops/bluetui), a small terminal app, opens
+in a floating window from the Waybar Bluetooth icon or **Settings →
+Bluetooth**: your devices, connect / disconnect, scan (`s`) and pair new
+ones, forget (`u`), Bluetooth on / off (`o`).
+
+Ubuntu and Fedora don't package bluetui (yet), so `install.sh` downloads a
+pinned release into `~/.local/bin` and checks it against its sha256 before
+installing it. Updates come with `yonko-update`: when yonko moves to a newer
+bluetui, the downloaded copy is replaced (sha256-checked again); if your
+distro starts packaging bluetui, the package is installed instead (then kept
+up to date by apt / dnf) and the download removed. A bluetui you installed
+yourself is never touched. That only happens on machines with a Bluetooth adapter; on the first install it
+also turns the Bluetooth service on if it's off (a later run never turns it
+back on if you switch it off). If you already use blueman or Overskride, the
+installer asks as for other apps ([Your own apps](#your-own-apps)), and
+**Settings → Apps → Bluetooth manager** switches later. `uninstall.sh`
+removes bluetui and turns the service back off if it turned it on.
 
 ### Displays
 
@@ -678,6 +704,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `yonko-calc` | calculator menu |
 | `yonko-windows` | window switcher |
 | `yonko-wifi` | Wi-Fi menu |
+| `yonko-bluetooth` | Bluetooth manager: bluetui in a floating terminal, or yours (`status` for scripts) |
 | `yonko-settings` | settings menu: every yonko setting in one place (`show`, `get`, `set`) |
 | `yonko-displays` | display menu: layouts, resolution, scale, rotation, position (`status`, `layout`, `reset`) |
 | `yonko-internet` | internet status for Waybar |

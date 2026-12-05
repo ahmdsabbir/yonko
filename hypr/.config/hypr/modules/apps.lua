@@ -14,6 +14,7 @@ local apps = {
     bar           = "waybar",
     idle          = "hypridle",
     polkit        = "hyprpolkitagent",
+    bluetooth     = "bluetui",
 }
 
 local state = os.getenv("XDG_STATE_HOME") or ((os.getenv("HOME") or "") .. "/.local/state")

@@ -75,6 +75,20 @@ ZSH_SKIPPED=0
 NERD_FONT="FantasqueSansM Nerd Font"
 NERD_FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/FantasqueSansMono.tar.xz"
 
+# Bluetooth manager (bluetui, a terminal app). Installed from the distro's
+# repos when they have it (updated by apt / dnf); otherwise this pinned
+# release is downloaded into ~/.local/bin, checked against its sha256, and
+# replaced when the pin is newer (yonko-update re-runs this script).
+# To move to a new release: set the version and both sums, from the release
+# page (each file's sha256 digest) or: curl -sL <file url> | sha256sum
+BLUETUI_VERSION="v0.8.3"
+BLUETUI_URL="https://github.com/pythops/bluetui/releases/download/$BLUETUI_VERSION/bluetui-%s-linux-musl"
+declare -A BLUETUI_SHA256=(
+    [x86_64]=45df073c86b6e09fe5cb605532aa05e05632ff820ab48489001c5e758ec021a4
+    [aarch64]=51b0f266f592a5cc6f21f7d0c28024e11968003d753f27f4f239f189fa7f9f91
+)
+BLUETUI_BIN="$HOME/.local/bin/bluetui"
+
 log()  { printf '\033[1;34m::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
@@ -102,6 +116,7 @@ run() {
 #   link    <stow-package>      package symlinked
 #   sysbackup <target> <backup> system file (/etc) copied aside before we changed it
 #   sysdir  <dir>               system directory created
+#   sysenable <unit>            system service enabled (disabled again on uninstall)
 #   sysunit <unit>              system service enabled (the login screen)
 #   target  <previous>          default boot target changed (to graphical.target)
 # (Older installs may also have: ppa, copr. uninstall.sh still handles them.)
@@ -372,7 +387,7 @@ load_package_list() {
 # ---------------------------------------------------------------------------
 
 # yonko-settings (Apps menu) has the same tables: keep them in sync.
-JOBS=(terminal filemanager launcher screenshot lock notifications bar idle polkit)
+JOBS=(terminal filemanager launcher screenshot lock notifications bar idle polkit bluetooth)
 declare -A JOB_LABEL=(
     [terminal]="Terminal"
     [filemanager]="File manager"
@@ -383,6 +398,7 @@ declare -A JOB_LABEL=(
     [bar]="Bar"
     [idle]="Idle (dim, lock, screens off)"
     [polkit]="Password prompts (polkit agent)"
+    [bluetooth]="Bluetooth manager"
 )
 # Jobs only one app can do at a time (both would run and fight).
 CLASH_JOBS=" notifications bar idle polkit "
@@ -397,6 +413,7 @@ declare -A OURS=(
     [bar]="waybar"
     [idle]="hypridle"
     [polkit]="hyprpolkitagent"
+    [bluetooth]="bluetui"
 )
 # Other apps that do the job (program names, or paths for polkit agents).
 declare -A ALTS=(
@@ -408,6 +425,7 @@ declare -A ALTS=(
     [notifications]="dunst swaync fnott"
     [bar]="hyprpanel ironbar nwg-panel eww ags quickshell"
     [idle]="swayidle"
+    [bluetooth]="blueman-manager overskride"
     [polkit]="/usr/libexec/polkit-gnome-authentication-agent-1 /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 /usr/libexec/polkit-kde-authentication-agent-1 /usr/lib/*/libexec/polkit-kde-authentication-agent-1 /usr/libexec/polkit-mate-authentication-agent-1 /usr/lib/*/polkit-mate/polkit-mate-authentication-agent-1 lxpolkit lxqt-policykit-agent"
 )
 # How to start / run another app, where its name alone isn't enough.
@@ -601,6 +619,12 @@ decide_job() {
 decide_apps() {
     local job pkg
     for job in "${JOBS[@]}"; do
+        # No Bluetooth adapter: nothing to decide (or download) yet; asked on
+        # a later run once there is one.
+        if [[ "$job" == bluetooth ]] && ! has_bt_adapter && ! saved_app bluetooth >/dev/null; then
+            CHOICE[$job]=ours; APP[$job]="${OURS[$job]}"
+            continue
+        fi
         decide_job "$job"
     done
     for job in "${JOBS[@]}"; do
@@ -1193,6 +1217,123 @@ install_fonts() {
 }
 
 # ---------------------------------------------------------------------------
+# Bluetooth (bluetui), only on machines with an adapter
+# ---------------------------------------------------------------------------
+
+has_bt_adapter() { compgen -G '/sys/class/bluetooth/hci*' >/dev/null; }
+
+BLUETUI_PLANNED=0     # bluetui gets downloaded this run (first install or update)
+BLUETUI_OLD=""        # the version it replaces, when it's an update
+BLUETUI_DROP=0        # our download gets replaced by the distro's package
+BT_SERVICE_PLANNED=0  # the Bluetooth service gets turned on (first install only)
+
+# The bluetui yonko downloaded (recorded in the change log), if it's there.
+# A bluetui you installed yourself is never updated or removed.
+bluetui_ours() { [[ -x "$BLUETUI_BIN" ]] && grep -qxF "file	$BLUETUI_BIN" "$STATE_LOG" 2>/dev/null; }
+bluetui_version() { "$1" --version 2>/dev/null | awk '{ print $2 }'; }   # "bluetui 0.8.3"
+
+# Only when bluetui is the Bluetooth app (yonko's, or next to yours) on a
+# machine with an adapter:
+# - the distro packages it: install the package like any other (apt / dnf
+#   keep it updated), replacing our download if there is one;
+# - else, no bluetui yet: download the pinned release;
+# - else, ours is older than the pin: download the new one.
+# The Bluetooth service is turned on only along with the first install, so a
+# service you switch off later stays off.
+plan_bluetooth() {
+    [[ "${CHOICE[bluetooth]:-ours}" != yours ]] && has_bt_adapter || return 0
+    local first=0 current
+    have bluetui || first=1
+    if managed && [[ -n "$(pkg_available bluetui)" ]]; then
+        EXTRA_PACKAGES+=(bluetui)
+        bluetui_ours && BLUETUI_DROP=1
+    elif (( first )); then
+        BLUETUI_PLANNED=1
+    elif bluetui_ours; then
+        current="$(bluetui_version "$BLUETUI_BIN")"
+        if [[ -n "$current" ]] && version_lt "$current" "${BLUETUI_VERSION#v}"; then
+            BLUETUI_PLANNED=1
+            BLUETUI_OLD="$current"
+        fi
+    fi
+    if (( first )) && [[ "$(systemctl is-enabled bluetooth.service 2>/dev/null)" != enabled ]]; then
+        BT_SERVICE_PLANNED=1
+    fi
+    return 0
+}
+
+install_bluetui() {
+    # The distro's package is installed now: our download goes.
+    if (( BLUETUI_DROP )); then
+        if (( DRY_RUN )); then
+            printf '   [dry-run] rm %s (replaced by the bluetui package)\n' "$BLUETUI_BIN"
+        elif [[ -x /usr/bin/bluetui ]]; then
+            rm -f "$BLUETUI_BIN"
+            log "Removed the downloaded bluetui: the bluetui package replaces it."
+        fi
+        return 0
+    fi
+    (( BLUETUI_PLANNED )) || return 0
+    local arch sum tmp dir="${BLUETUI_BIN%/*}"
+    arch="$(uname -m)"
+    [[ "$arch" == arm64 ]] && arch=aarch64
+    sum="${BLUETUI_SHA256[$arch]:-}"
+    if [[ -z "$sum" ]]; then
+        warn "No bluetui download for $arch: install bluetui yourself for the Bluetooth menu."
+        return 0
+    fi
+    if (( DRY_RUN )); then
+        printf '   [dry-run] download bluetui %s into %s (sha256 checked)\n' "$BLUETUI_VERSION" "$BLUETUI_BIN"
+        return 0
+    fi
+    command -v curl >/dev/null || { warn "Can't download bluetui (curl is missing). Install curl, then re-run."; return 0; }
+    if [[ -L "$dir" ]]; then
+        warn "${dir/#$HOME/\~} is a symlink: not downloading bluetui into it."
+        return 0
+    fi
+
+    if [[ -n "$BLUETUI_OLD" ]]; then
+        log "Updating bluetui $BLUETUI_OLD -> ${BLUETUI_VERSION#v}"
+    else
+        log "Downloading bluetui $BLUETUI_VERSION (Bluetooth manager)"
+    fi
+    tmp="$(mktemp)"
+    # shellcheck disable=SC2059
+    if curl -fsSL --retry 2 --connect-timeout 15 -o "$tmp" "$(printf "$BLUETUI_URL" "$arch")" \
+        && printf '%s  %s\n' "$sum" "$tmp" | sha256sum -c --status; then
+        local d made=()
+        for d in "$dir" "${dir%/*}"; do
+            [[ -d "$d" ]] || made=("$d" "${made[@]}")
+        done
+        for d in "${made[@]}"; do
+            mkdir -p "$d"
+            record mkdir "$d"
+        done
+        install -m 755 "$tmp" "$BLUETUI_BIN"
+        bluetui_ours || record file "$BLUETUI_BIN"
+        log "Installed bluetui ${BLUETUI_VERSION#v} into ${BLUETUI_BIN/#$HOME/\~}"
+    else
+        warn "Downloading bluetui failed, or its checksum didn't match: not installed. Re-run ./install.sh later."
+        BT_SERVICE_PLANNED=0
+    fi
+    rm -f "$tmp"
+}
+
+enable_bt_service() {
+    (( BT_SERVICE_PLANNED )) || return 0
+    if (( !DRY_RUN )) && ! systemctl cat bluetooth.service >/dev/null 2>&1; then
+        warn "No bluetooth.service (is bluez installed?): Bluetooth stays off."
+        return 0
+    fi
+    log "Turning on the Bluetooth service"
+    if run sudo systemctl enable --now bluetooth.service; then
+        record sysenable bluetooth.service
+    else
+        warn "Couldn't turn on Bluetooth; run: sudo systemctl enable --now bluetooth"
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # Dotfiles
 # ---------------------------------------------------------------------------
 
@@ -1425,12 +1566,21 @@ show_plan() {
     fi
     section "Link dotfiles:" "${STOW_PACKAGES[@]}"
     [[ -n "$LOGIN_NOTE" ]] && section "Login screen:" "$LOGIN_NOTE"
-    font_missing && section "Download:" "$NERD_FONT (icons)"
+    local downloads=()
+    font_missing && downloads+=("$NERD_FONT (icons)")
+    if (( BLUETUI_PLANNED )) && [[ -n "$BLUETUI_OLD" ]]; then
+        downloads+=("bluetui $BLUETUI_OLD -> ${BLUETUI_VERSION#v} (update, sha256 checked)")
+    elif (( BLUETUI_PLANNED )); then
+        downloads+=("bluetui $BLUETUI_VERSION (Bluetooth manager, sha256 checked)")
+    fi
+    (( BLUETUI_DROP )) && section "Replace:" "the downloaded bluetui, by the bluetui package"
+    (( ${#downloads[@]} )) && section "Download:" "${downloads[@]}"
+    (( BT_SERVICE_PLANNED )) && section "Turn on (turned off again by ./uninstall.sh):" "the Bluetooth service"
     [[ " ${STOW_PACKAGES[*]} " == *" hypr "* && ! -e "$USER_LUA" ]] \
         && section "Create:" "${USER_LUA/#$HOME/\~} (your own settings; never overwritten)"
     echo
 
-    changes=$(( ${#INSTALL[@]} + ${#SWITCH_OFF[@]} + ${#REMOVE_PKGS[@]} + ${#backups[@]} + ${#UNSTOW[@]} ))
+    changes=$(( ${#INSTALL[@]} + ${#SWITCH_OFF[@]} + ${#REMOVE_PKGS[@]} + ${#backups[@]} + ${#UNSTOW[@]} + BT_SERVICE_PLANNED ))
     if [[ "$LOGIN_ACTION" == setup ]] && ! login_is_ours; then
         changes=$((changes + 1))
     fi
@@ -1535,6 +1685,7 @@ choose_monitor
 choose_wallpaper
 decide_login
 decide_apps
+plan_bluetooth
 plan_packages
 plan_links
 show_plan
@@ -1542,6 +1693,8 @@ show_plan
 install_packages
 setup_login
 install_fonts
+install_bluetui
+enable_bt_service
 link_dotfiles
 create_user_lua
 write_apps_file

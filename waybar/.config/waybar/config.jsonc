@@ -56,7 +56,7 @@
     },
     "group/net": {
         "orientation": "inherit",
-        "modules": ["network", "custom/internet"]
+        "modules": ["network", "bluetooth", "custom/internet"]
     },
     "group/session": {
         "orientation": "inherit",
@@ -147,6 +147,25 @@
         "tooltip-format-disconnected": "Disconnected\nclick: Wi-Fi menu · right-click: settings",
         "on-click": "$HOME/.local/bin/yonko-wifi",
         "on-click-right": "$HOME/.local/bin/yonko-term --class yonko-nmtui -- nmtui"
+    },
+
+    // Bluetooth: an icon when it's on, the connected device's battery when it
+    // reports one. Hidden on machines without Bluetooth. Click: the Bluetooth
+    // manager (bluetui, or yours: yonko-bluetooth). Event-driven (BlueZ over
+    // D-Bus), nothing polls.
+    "bluetooth": {
+        "format": "󰂯",
+        "format-off": "󰂲",
+        "format-disabled": "󰂲",
+        "format-no-controller": "",
+        "format-connected": "󰂱",
+        "format-connected-battery": "{device_battery_percentage}% 󰂱",
+        "tooltip-format": "Bluetooth: {status} · click: Bluetooth manager",
+        "tooltip-format-off": "Bluetooth off · click: Bluetooth manager",
+        "tooltip-format-connected": "{device_enumerate}\nclick: Bluetooth manager",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "tooltip-format-enumerate-connected-battery": "{device_alias} · {device_battery_percentage}%",
+        "on-click": "$HOME/.local/bin/yonko-bluetooth"
     },
 
     // Internet reachability (not just the link): NetworkManager's check,

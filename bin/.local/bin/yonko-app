@@ -9,6 +9,7 @@
 #        yonko-app --list   every job and its app
 #
 # Jobs: terminal filemanager launcher screenshot lock notifications bar idle polkit
+#       bluetooth
 
 set -uo pipefail
 
@@ -24,8 +25,9 @@ declare -A APP=(
     [bar]="waybar"
     [idle]="hypridle"
     [polkit]="hyprpolkitagent"
+    [bluetooth]="bluetui"
 )
-JOBS=(terminal filemanager launcher screenshot lock notifications bar idle polkit)
+JOBS=(terminal filemanager launcher screenshot lock notifications bar idle polkit bluetooth)
 
 if [[ -r "$FILE" ]]; then
     while IFS= read -r line; do

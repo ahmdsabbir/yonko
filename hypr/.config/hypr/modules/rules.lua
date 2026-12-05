@@ -74,6 +74,16 @@ hl.window_rule({
     center = true,
 })
 
+-- Bluetooth manager (bluetui, yonko-bluetooth): Waybar Bluetooth icon, Settings.
+hl.window_rule({
+    name  = "float-bluetooth",
+    match = { class = "^yonko-bluetui$" },
+
+    float  = true,
+    size   = "900 560",
+    center = true,
+})
+
 -- yonko update, run from the settings menu (yonko-settings).
 hl.window_rule({
     name  = "float-update",

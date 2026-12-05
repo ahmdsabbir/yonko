@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Bluetooth manager (Waybar Bluetooth icon, Settings → Bluetooth): opens the
+# app chosen at install (yonko-app bluetooth): bluetui, in a floating
+# terminal window (class yonko-bluetui, rules.lua), or your own (blueman...).
+#
+# Usage: yonko-bluetooth           open it
+#        yonko-bluetooth status    off | on | connected: NAME[, NAME] | no-adapter
+#                                  | service-off (for the settings menu)
+#
+# In bluetui: s scans for new devices, o turns Bluetooth on / off, u forgets
+# (unpairs) a device; it lists the other keys at the bottom. Needs bluez
+# (bluetoothctl).
+
+set -uo pipefail
+
+BIN="$(dirname "$(readlink -f "$0")")"
+
+notify() { notify-send -a Bluetooth "$@" 2>/dev/null || true; }
+has_adapter() { compgen -G '/sys/class/bluetooth/hci*' >/dev/null; }
+service_on() { systemctl is-active --quiet bluetooth.service; }
+
+status() {
+    if ! has_adapter; then echo no-adapter; return; fi
+    if ! service_on; then echo service-off; return; fi
+    # bluetoothctl waits for the daemon: never let it hang a menu.
+    if ! timeout 2 bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; then
+        echo off; return
+    fi
+    local names
+    names="$(timeout 2 bluetoothctl devices Connected 2>/dev/null | cut -d' ' -f3- | paste -sd, | sed 's/,/, /g')"
+    if [[ -n "$names" ]]; then echo "connected: $names"; else echo on; fi
+}
+
+open() {
+    if ! has_adapter; then
+        notify "No Bluetooth adapter" "This machine has no Bluetooth (or it's switched off in the BIOS / by a hardware switch)."
+        exit 1
+    fi
+    if ! service_on; then
+        notify "Bluetooth service is off" "Turn it on with: sudo systemctl enable --now bluetooth"
+        exit 1
+    fi
+    local app name
+    app="$("$BIN/yonko-app" bluetooth)"
+    name="$("$BIN/yonko-app" -n bluetooth)"
+    if [[ -z "$app" ]]; then
+        notify "No Bluetooth app chosen" "Pick one in Settings → Apps (SUPER+I)."
+        exit 1
+    fi
+    if ! command -v "$name" >/dev/null; then
+        notify "$name isn't installed" "Re-run ./install.sh (or yonko-update) to download it, or pick another app in Settings → Apps."
+        exit 1
+    fi
+    if [[ "$name" == bluetui ]]; then
+        exec "$BIN/yonko-term" --class yonko-bluetui -- bluetui
+    fi
+    # shellcheck disable=SC2086  # the app's command may carry arguments
+    exec $app
+}
+
+case "${1:-}" in
+    "")        open ;;
+    status)    status ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *)         sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac
