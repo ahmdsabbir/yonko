@@ -45,7 +45,7 @@ window#waybar {
 #clock {
     background: transparent;
     color: @subtext;
-    padding: 0 6px;
+    padding: 0 4px;
     transition: color 150ms ease;
 }
 
@@ -69,7 +69,7 @@ window#waybar {
  * (config.jsonc). Privacy has no text to carry one: extra space instead. */
 
 #privacy {
-    margin-right: 12px;
+    margin-right: 8px;
 }
 
 /* --- Workspaces --------------------------------------------------------- */
@@ -130,12 +130,12 @@ window#waybar {
 #custom-internet.limited,
 #custom-internet.portal,
 #custom-internet.unknown,
-#battery.warning:not(.charging) {
+#battery.discharging.warning {
     color: @text;
 }
 
 #custom-internet.offline,
-#battery.critical:not(.charging) {
+#battery.discharging.critical {
     color: @red;
 }
 

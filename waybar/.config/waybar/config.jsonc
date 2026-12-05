@@ -6,7 +6,7 @@
     // Edge-to-edge bar with its own background and a bottom line
     // (style.css); 34px tall.
     "height": 34,
-    "spacing": 6,
+    "spacing": 4,
 
     "modules-left": ["hyprland/workspaces", "tray"],
     "modules-center": ["clock"],
@@ -28,8 +28,8 @@
     // plays. click: play/pause · right-click: next · middle-click: previous.
     "mpris": {
         // Icon only; hover for the title.
-        "format": "{status_icon}  <span alpha='25%'>|</span>",
-        "format-paused": "{status_icon}  <span alpha='25%'>|</span>",
+        "format": "{status_icon} <span alpha='25%'>|</span>",
+        "format-paused": "{status_icon} <span alpha='25%'>|</span>",
         "format-stopped": "",
         "status-icons": { "playing": "󰏤", "paused": "󰐊", "stopped": "󰓛" },
         "tooltip-format": "{player}: {title}\n{artist}\nclick: play/pause · right-click: next · middle-click: previous"
@@ -60,7 +60,7 @@
     },
     "group/session": {
         "orientation": "inherit",
-        "modules": ["custom/settings", "custom/notifications", "custom/power"]
+        "modules": ["custom/notifications", "custom/settings", "custom/power"]
     },
 
     // CPU + RAM side by side as one group (#resources in style.css).
@@ -82,9 +82,9 @@
     },
     "memory": {
         "interval": 15,
-        "format": "{percentage}% 󰍛  <span alpha='25%'>|</span>",
-        "format-warning": "{percentage}% 󰍛  <span alpha='25%'>|</span>",
-        "format-critical": "{percentage}% 󰍛  <span alpha='25%'>|</span>",
+        "format": "{percentage}% 󰍛 <span alpha='25%'>|</span>",
+        "format-warning": "{percentage}% 󰍛 <span alpha='25%'>|</span>",
+        "format-critical": "{percentage}% 󰍛 <span alpha='25%'>|</span>",
         "states": { "warning": 80, "critical": 92 },
         "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB · swap {swapUsed:0.1f} GiB · click: system monitor",
         "on-click": "$HOME/.local/bin/yonko-monitor"
@@ -112,7 +112,7 @@
 
     // Microphone: same controls, for the default input.
     "pulseaudio#mic": {
-        "format": "{format_source}  <span alpha='25%'>|</span>",
+        "format": "{format_source} <span alpha='25%'>|</span>",
         "format-source": "{volume}% 󰍬",
         "format-source-muted": "󰍭",
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
@@ -155,21 +155,37 @@
     "custom/internet": {
         "exec": "$HOME/.local/bin/yonko-internet",
         "return-type": "json",
-        "format": "{}  <span alpha='25%'>|</span>",
+        "format": "{} <span alpha='25%'>|</span>",
         "interval": 30,
         "signal": 8,
         "on-click": "$HOME/.local/bin/yonko-internet --open",
         "exec-on-event": true
     },
 
-    // Hidden automatically on machines without a battery.
+    // Battery (laptops; hidden automatically without one, e.g. desktops).
+    // Charge in % with a level icon: a bolt while charging, a plug when on AC
+    // but not charging (e.g. held at a charge limit). Bright at 25% and red at
+    // 10% while discharging, with a notification at each (the 10% one stays
+    // until dismissed, even in do-not-disturb). Hover: time left, power draw,
+    // battery health. Two batteries (some ThinkPads) count as one.
     "battery": {
-        "interval": 60,
-        "format": "{capacity}% {icon}  <span alpha='25%'>|</span>",
-        "format-charging": "{capacity}% 󰂄  <span alpha='25%'>|</span>",
-        "format-plugged": "{capacity}% 󰚥  <span alpha='25%'>|</span>",
-        "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󱟢"],
-        "states": { "warning": 25, "critical": 10 }
+        "interval": 30,
+        "format": "{capacity}% {icon} <span alpha='25%'>|</span>",
+        "format-plugged": "{capacity}% 󰚥 <span alpha='25%'>|</span>",
+        "format-full": "{capacity}% 󰁹 <span alpha='25%'>|</span>",
+        "format-icons": {
+            "default":  ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+            "charging": ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
+        },
+        "states": { "warning": 25, "critical": 10 },
+        "format-time": "{H} h {m} min",
+        "tooltip-format": "Battery {capacity}% · {timeTo}\n{power:.1f} W · health {health}%",
+        "tooltip-format-discharging": "Battery {capacity}% · {time} left\n{power:.1f} W · health {health}%",
+        "tooltip-format-charging": "Charging {capacity}% · full in {time}\n{power:.1f} W · health {health}%",
+        "events": {
+            "on-discharging-warning": "notify-send -a Battery -i battery-low 'Battery low' 'Below 25%: plug in soon.'",
+            "on-discharging-critical": "notify-send -a Battery -i battery-caution -u critical 'Battery almost empty' 'Below 10%: plug in now.'"
+        }
     },
 
     "clock": {
@@ -182,7 +198,7 @@
     // Clipboard history (cliphist): click to open it in rofi.
     // Static icon: nothing runs until you click.
     "custom/clipboard": {
-        "format": "󰅌  <span alpha='25%'>|</span>",
+        "format": "󰅌 <span alpha='25%'>|</span>",
         "tooltip": true,
         "tooltip-format": "Clipboard history · click to open (SUPER+SHIFT+V)\nIn the list: Enter copies · Shift+Delete removes",
         "on-click": "$HOME/.local/bin/yonko-clipboard"

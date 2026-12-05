@@ -369,7 +369,7 @@ poll rarely; no custom scripts run in the background.
 
 **Right:** grouped, with a faint pipe (`|`) between groups:
 media │ brightness, volume, mic │ network, internet │ battery │ clipboard │
-CPU, RAM │ settings, bell, power.
+CPU, RAM │ bell, settings, power.
 
 | Module | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
@@ -381,11 +381,11 @@ CPU, RAM │ settings, bell, power.
 | Brightness | `60% 󰃟` (laptops only) | — | ±5% | — |
 | Network | Wi-Fi name + signal, or 󰈀 on Ethernet | Wi-Fi menu | — | network settings (nmtui) |
 | Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 30 s) | re-check; opens the login page on captive portals | — | — |
-| Battery | laptops only | — | — | — |
+| Battery | laptops only: `76% 󰁿`, a bolt while charging, a plug on AC; bright at 25%, red at 10%, with a notification at each (hover: time left, power draw, health) | — | — | — |
 | Clock | `24/11 10:59` | — | — | — (hover: calendar) |
 | Clipboard | `󰅌` | clipboard history | — | — |
-| Settings | `󰒓` | settings menu (see Settings below) | — | — |
 | Notifications | `󰂚`, or `󰂛` in do-not-disturb | do not disturb | — | dismiss all (middle-click: show last) |
+| Settings | `󰒓` | settings menu (see Settings below) | — | — |
 | Power | `󰐥` | power modal (see below) | — | — |
 
 The Wi-Fi menu (`yonko-wifi`) lists nearby networks, strongest first: pick one
