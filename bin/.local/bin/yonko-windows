@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Window switcher: pick any open window (all workspaces) in rofi.
 #
-# Usage: hypr-windows
+# Usage: yonko-windows
 #
 # Lists windows most-recently-focused first, with app icons; selecting one
 # focuses it (switching workspace if needed).

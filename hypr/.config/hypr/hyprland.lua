@@ -27,7 +27,7 @@ require("modules.host")
 
 -- Your own settings: ~/.config/hypr/user.lua (keep last, so it wins).
 -- Not part of these dotfiles: install.sh creates it once and never
--- overwrites it, so `hypr-update` can't clash with your edits.
+-- overwrites it, so `yonko-update` can't clash with your edits.
 package.loaded["user"] = nil
 if package.searchpath("user", package.path) then
     require("user")

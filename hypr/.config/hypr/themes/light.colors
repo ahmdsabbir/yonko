@@ -1,7 +1,7 @@
 # Light: monotone ink on grey paper (inspired by "hyprink monotone").
-# THE palette for this theme: Hyprland reads it directly; hypr-theme renders
+# THE palette for this theme: Hyprland reads it directly; yonko-theme renders
 # themes/templates/* from it for kitty, Waybar, rofi, hyprlock, mako and GTK.
-# Format: key = value (hex without "#"). Run `hypr-theme apply` after editing.
+# Format: key = value (hex without "#"). Run `yonko-theme apply` after editing.
 
 color_scheme = prefer-light   # GTK / browsers / Electron
 

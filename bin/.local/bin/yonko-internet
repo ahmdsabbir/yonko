@@ -2,8 +2,8 @@
 # Internet status for Waybar (custom/internet): is the internet reachable,
 # not just the Wi-Fi/cable link?
 #
-# Usage: hypr-internet          print Waybar JSON (run every 30 s by Waybar)
-#        hypr-internet --open   on click: open the login page if a captive
+# Usage: yonko-internet          print Waybar JSON (run every 30 s by Waybar)
+#        yonko-internet --open   on click: open the login page if a captive
 #                               portal is detected, otherwise just re-check
 #
 # Uses NetworkManager's connectivity check (one tiny HTTP request to the URI in

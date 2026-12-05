@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Keybinding cheat sheet (SUPER+/): every shortcut, searchable, in rofi.
 #
-# Usage: hypr-keys            show it in rofi
-#        hypr-keys --print    print it in the terminal
+# Usage: yonko-keys            show it in rofi
+#        yonko-keys --print    print it in the terminal
 #
 # Read live from the running Hyprland (`hyprctl binds -j`), using the
 # descriptions set in modules/keybinds.lua ("Category: what it does", with an
@@ -55,7 +55,7 @@ rows.sort(key=lambda r: r[0])   # stable: keeps the order from keybinds.lua
 width = max((len(r[2]) for r in rows), default=10) + 3
 for _, category, combo, what in rows:
     print(f"{category:<14}{combo:<{width}}{what}")
-')" || { echo "hypr-keys: could not read binds from Hyprland" >&2; exit 1; }
+')" || { echo "yonko-keys: could not read binds from Hyprland" >&2; exit 1; }
 
 if [[ "${1:-}" == "--print" ]]; then
     printf '%s\n' "$table"

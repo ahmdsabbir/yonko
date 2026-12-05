@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wi-Fi menu in rofi (Waybar network pill, left click).
 #
-# Usage: hypr-wifi
+# Usage: yonko-wifi
 #
 # Shows the current network and nearby networks (strongest first). Pick one to
 # connect (asks for a password only for new secured networks), or disconnect,
@@ -13,7 +13,7 @@ set -uo pipefail
 SELF="$0"
 command -v nmcli >/dev/null || { rofi -e "NetworkManager (nmcli) is not installed."; exit 1; }
 
-settings() { exec "$(dirname "$(readlink -f "$SELF")")/hypr-term" --class hypr-nmtui -- nmtui; }
+settings() { exec "$(dirname "$(readlink -f "$SELF")")/yonko-term" --class yonko-nmtui -- nmtui; }
 
 menu() {  # rows on stdin; prints picked index
     rofi -dmenu -i -format i -no-show-icons -p wifi \

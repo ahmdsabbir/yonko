@@ -1,4 +1,4 @@
--- Active theme: name from hypr-theme's state file, colors from
+-- Active theme: name from yonko-theme's state file, colors from
 -- themes/<name>.colors (the palette shared with every other app), look from
 -- themes/<name>.lua.
 --
@@ -6,11 +6,11 @@
 --        theme.colors.text, theme.look.rounding, theme.color_scheme,
 --        theme.rgb("text"), theme.rgba("shadow", 0.6)
 --
--- Switch themes with `hypr-theme light|dark|toggle` (SUPER+SHIFT+T).
+-- Switch themes with `yonko-theme light|dark|toggle` (SUPER+SHIFT+T).
 
 local DEFAULT = "light"
 
--- ~/.local/state/yonko/theme, written by hypr-theme.
+-- ~/.local/state/yonko/theme, written by yonko-theme.
 local function saved_name()
     local home  = os.getenv("HOME") or ""
     local state = os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")

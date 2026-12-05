@@ -455,10 +455,10 @@ reload_hyprland() {
 # Generated theme files (kitty/Waybar/rofi/hyprlock/mako/GTK colors) live in
 # the apps' config folders, outside the repo: remove them first.
 clean_theme() {
-    local theme="$REPO/bin/.local/bin/hypr-theme"
+    local theme="$REPO/bin/.local/bin/yonko-theme"
     [[ -x "$theme" ]] || return 0
     if (( DRY_RUN )); then
-        printf '   [dry-run] hypr-theme clean (remove generated theme files)\n'
+        printf '   [dry-run] yonko-theme clean (remove generated theme files)\n'
     else
         "$theme" clean | sed 's/^/:: /'
     fi

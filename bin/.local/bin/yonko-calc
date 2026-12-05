@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Calculator in rofi (SUPER+=), powered by qalc (libqalculate).
 #
-# Usage: hypr-calc            open the calculator
+# Usage: yonko-calc            open the calculator
 #
 # Type an expression and press Enter: "2^10", "5 km to mi", "15% of 80",
 # "sqrt(2)", "now + 3 days". The result appears as a row; Enter on it copies

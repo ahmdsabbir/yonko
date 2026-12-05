@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Screen brightness: the Waybar pill (custom/brightness) and the brightness keys.
 #
-# Usage: hypr-brightness            print Waybar JSON (nothing without a backlight,
+# Usage: yonko-brightness            print Waybar JSON (nothing without a backlight,
 #                                   which hides the pill, e.g. on desktops)
-#        hypr-brightness up|down    change by 5% and refresh the pill
+#        yonko-brightness up|down    change by 5% and refresh the pill
 #
 # Needs brightnessctl. Steps are exponential (-e4), so low levels change gently.
 
@@ -20,7 +20,7 @@ case "${1:-}" in
         exit 0
         ;;
     "") ;;
-    *) echo "Usage: hypr-brightness [up|down]" >&2; exit 2 ;;
+    *) echo "Usage: yonko-brightness [up|down]" >&2; exit 2 ;;
 esac
 
 has_backlight || exit 0

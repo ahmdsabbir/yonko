@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reload every config in this setup.
 #
-# Usage: hypr-reload [-q|--quiet] [-n|--notify]
+# Usage: yonko-reload [-q|--quiet] [-n|--notify]
 #
 #   -q, --quiet    Only print errors.
 #   -n, --notify   Also send a desktop notification (default when not run
@@ -45,7 +45,7 @@ notify() {
     (( NOTIFY )) || return 0
     command -v notify-send >/dev/null || return 0
     busctl --user list 2>/dev/null | grep -q org.freedesktop.Notifications || return 0
-    timeout 2 notify-send -a hypr-reload "$@" 2>/dev/null || true
+    timeout 2 notify-send -a yonko-reload "$@" 2>/dev/null || true
 }
 
 fail() {

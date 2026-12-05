@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Power: lock, log out, restart, shut down.
 #
-# Usage: hypr-power menu                       the power modal (SUPER+Escape,
+# Usage: yonko-power menu                       the power modal (SUPER+Escape,
 #                                              Waybar power icon)
-#        hypr-power lock|logout|reboot|shutdown [--yes]
+#        yonko-power lock|logout|reboot|shutdown [--yes]
 #
 #   --yes   skip the confirmation
 #
@@ -78,8 +78,8 @@ case "$action" in
         ;;
     lock)
         # No confirmation: locking is harmless. One lock screen at a time.
-        # The lock screen chosen at install (hypr-app lock): hyprlock, or yours.
-        locker="$("$(dirname "$(readlink -f "$SELF")")/hypr-app" lock 2>/dev/null || echo hyprlock)"
+        # The lock screen chosen at install (yonko-app lock): hyprlock, or yours.
+        locker="$("$(dirname "$(readlink -f "$SELF")")/yonko-app" lock 2>/dev/null || echo hyprlock)"
         name="${locker%% *}"; name="${name##*/}"
         command -v "${locker%% *}" >/dev/null || { locker=hyprlock; name=hyprlock; }
         pidof "$name" >/dev/null && exit 0

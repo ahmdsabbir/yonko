@@ -37,7 +37,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TS="$(date +%Y%m%d-%H%M%S)"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yonko"
 STATE_LOG="$STATE_DIR/changes.log"
-APPS_FILE="$STATE_DIR/apps"       # app per job (read by modules/apps.lua, hypr-app)
+APPS_FILE="$STATE_DIR/apps"       # app per job (read by modules/apps.lua, yonko-app)
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 USER_LUA="$CONFIG/hypr/user.lua"
 
@@ -56,7 +56,7 @@ DISTRO=""
 EDITOR_CHOICE=""
 EDITOR_FILE="$STATE_DIR/editor"   # the remembered --editor answer
 MONITOR_CHOICE=""
-MONITOR_FILE="$STATE_DIR/monitor" # the remembered --monitor answer (read by hypr-monitor, hypr-theme)
+MONITOR_FILE="$STATE_DIR/monitor" # the remembered --monitor answer (read by yonko-monitor, yonko-theme)
 LOGIN_CHOICE=""
 LOGIN_FILE="$STATE_DIR/login"     # "none" after --no-login-screen
 EXTRA_PACKAGES=()                 # installed along with packages.<distro>.txt
@@ -611,7 +611,7 @@ decide_apps() {
 write_apps_file() {
     local job content
     content="# Which app yonko uses for each job. Written by install.sh from your answers;
-# read by Hyprland (modules/apps.lua) and the scripts (hypr-app).
+# read by Hyprland (modules/apps.lua) and the scripts (yonko-app).
 # Edit a line to switch apps, then reload (SUPER+SHIFT+R). Empty = nothing.
 "
     for job in "${JOBS[@]}"; do
@@ -781,7 +781,7 @@ Name=Neovim
 GenericName=Text Editor
 Comment=Edit text files in Neovim, in a terminal window
 TryExec=nvim
-Exec=$HOME/.local/bin/hypr-term --class nvim -- nvim %F
+Exec=$HOME/.local/bin/yonko-term --class nvim -- nvim %F
 Icon=nvim
 Terminal=false
 NoDisplay=true
@@ -846,7 +846,7 @@ choose_monitor() {
     if [[ -z "$MONITOR_CHOICE" && -n "$saved" ]]; then
         MONITOR_CHOICE="$saved"
     elif [[ -z "$MONITOR_CHOICE" ]] && ! can_ask; then
-        return 0   # no one to ask: install nothing; hypr-monitor uses what's there
+        return 0   # no one to ask: install nothing; yonko-monitor uses what's there
     elif [[ -z "$MONITOR_CHOICE" ]]; then
         pick 1 "Which system monitor should the Waybar CPU / RAM click open?" \
             "btop: graphs for CPU, memory, disks, network; follows the theme" \
@@ -1267,7 +1267,7 @@ link_dotfiles() {
 # Your own Hyprland settings: created once, never overwritten.
 USER_LUA_CONTENT='-- Your own Hyprland settings. Loaded last, after all of yonko'"'"'s modules,
 -- so anything here wins. install.sh created this file once and never
--- overwrites it, and hypr-update leaves it alone. ./uninstall.sh removes it
+-- overwrites it, and yonko-update leaves it alone. ./uninstall.sh removes it
 -- only if you never changed it.
 --
 -- Uncomment and edit; reload with SUPER+SHIFT+R. More: https://wiki.hypr.land
@@ -1301,7 +1301,7 @@ create_user_lua() {
 # GTK (files the linked configs include). Uses the repo copy of the themes, so
 # it works on the first install too.
 generate_theme() {
-    local theme="$REPO/bin/.local/bin/hypr-theme"
+    local theme="$REPO/bin/.local/bin/yonko-theme"
     [[ -x "$theme" && -d "$REPO/hypr/.config/hypr/themes" ]] || return 0
     # GTK reads its colors from ~/.config/gtk-4.0/gtk.css; no package creates
     # that folder, so make it (recorded, so uninstall removes it again).
@@ -1311,11 +1311,11 @@ generate_theme() {
         record mkdir "$gtk_dir"
     fi
     if (( DRY_RUN )); then
-        printf '   [dry-run] hypr-theme apply --no-reload (generate theme colors)\n'
+        printf '   [dry-run] yonko-theme apply --no-reload (generate theme colors)\n'
         return 0
     fi
     HYPR_THEMES_DIR="$REPO/hypr/.config/hypr/themes" "$theme" apply --no-reload \
-        && log "Theme: $("$theme")" || warn "Generating theme colors failed (run: hypr-theme apply)"
+        && log "Theme: $("$theme")" || warn "Generating theme colors failed (run: yonko-theme apply)"
 }
 
 # ---------------------------------------------------------------------------
@@ -1388,11 +1388,11 @@ show_plan() {
 reload_hyprland() {
     # Same script as the SUPER+SHIFT+R keybind; run from the repo so it works
     # even before bin/ is linked.
-    local reload="$REPO/bin/.local/bin/hypr-reload"
+    local reload="$REPO/bin/.local/bin/yonko-reload"
     [[ -x "$reload" ]] || return 0
     log "Reloading configs:"
     "$reload" --quiet && log "All configs reloaded." \
-        || warn "Reload reported errors (see above). Fix them, then run: hypr-reload"
+        || warn "Reload reported errors (see above). Fix them, then run: yonko-reload"
 }
 
 # ---------------------------------------------------------------------------
@@ -1415,7 +1415,7 @@ suggest_prompt() {
         steps+=("Link the theme: ./install.sh --distro none zsh")
     fi
     steps+=("In ${zshrc/#$HOME/\~}, set: ZSH_THEME=\"$theme\"")
-    steps+=("Match the desktop theme's colors: hypr-theme apply")
+    steps+=("Match the desktop theme's colors: yonko-theme apply")
     steps+=("Open a new terminal")
 
     echo

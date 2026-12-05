@@ -1,12 +1,12 @@
 /* rofi: app launcher and menus. Runs only while open (no daemon).
  * Docs: man rofi, man rofi-theme
- * Used by: SUPER+SPACE (apps), hypr-calc, hypr-windows, hypr-clipboard,
- *          hypr-power menu, rofimoji. */
+ * Used by: SUPER+SPACE (apps), yonko-calc, yonko-windows, yonko-clipboard,
+ *          yonko-power menu, rofimoji. */
 
 configuration {
     modi:                "drun,run";
     show-icons:          true;
-    terminal:            "hypr-term";   /* the chosen terminal (hypr-app); ~/.local/bin is on PATH (env.lua) */
+    terminal:            "yonko-term";   /* the chosen terminal (yonko-app); ~/.local/bin is on PATH (env.lua) */
 
     /* Apps: name only; most-used first (rofi keeps launch history). */
     drun-display-format: "{name}";

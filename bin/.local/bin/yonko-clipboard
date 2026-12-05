@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Clipboard history: pick a previous copy in rofi and copy it again.
 #
-# Usage: hypr-clipboard          open the history (SUPER+SHIFT+V, Waybar 󰅌)
-#        hypr-clipboard --clear  wipe the history
+# Usage: yonko-clipboard          open the history (SUPER+SHIFT+V, Waybar 󰅌)
+#        yonko-clipboard --clear  wipe the history
 #
 # In the menu:  Enter = copy it again · Shift+Delete = remove it from history
 #               (the list reopens, so you can remove several) · Esc = close

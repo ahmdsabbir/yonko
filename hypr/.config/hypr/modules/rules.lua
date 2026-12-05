@@ -48,7 +48,7 @@ hl.layer_rule({
 -- Pop-up tools opened from Waybar (right-click volume / network): float, centered.
 hl.window_rule({
     name  = "float-mixer",
-    match = { class = "^hypr-mixer$" },
+    match = { class = "^yonko-mixer$" },
 
     float  = true,
     size   = "900 520",
@@ -57,28 +57,28 @@ hl.window_rule({
 
 hl.window_rule({
     name  = "float-nmtui",
-    match = { class = "^hypr-nmtui$" },
+    match = { class = "^yonko-nmtui$" },
 
     float  = true,
     size   = "820 600",
     center = true,
 })
 
--- System monitor (btop or htop, hypr-monitor): roomy enough for btop's graphs.
+-- System monitor (btop or htop, yonko-monitor): roomy enough for btop's graphs.
 hl.window_rule({
     name  = "float-system-monitor",
-    match = { class = "^hypr-top$" },
+    match = { class = "^yonko-top$" },
 
     float  = true,
     size   = "1100 700",
     center = true,
 })
 
--- Drop-down terminal (SUPER+SHIFT+Enter, hypr-dropdown): floating, top-center below the
+-- Drop-down terminal (SUPER+SHIFT+Enter, yonko-dropdown): floating, top-center below the
 -- bar, on the hidden special workspace "dropdown" until toggled in.
 hl.window_rule({
     name  = "dropdown-terminal",
-    match = { class = "^hypr-dropdown$" },
+    match = { class = "^yonko-dropdown$" },
 
     float     = true,
     size      = "monitor_w*0.8 monitor_h*0.5",

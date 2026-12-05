@@ -35,12 +35,12 @@ whether to use ours, keep yours, or both ([Your own apps](#your-own-apps)).
 | Shell prompt    | zsh + oh-my-zsh, custom `yonko-zsh` theme |
 | File manager    | Nautilus *                             |
 | Password prompts | hyprpolkitagent *                     |
-| Themes          | `hypr-theme` (light / dark)            |
+| Themes          | `yonko-theme` (light / dark)            |
 
 ## Keybindings
 
 `SUPER` is the Windows key. **SUPER + /** shows all of these in a searchable
-cheat sheet, read live from Hyprland (`hypr-keys`; `hypr-keys --print` in a
+cheat sheet, read live from Hyprland (`yonko-keys`; `yonko-keys --print` in a
 terminal).
 
 | Keys | Action |
@@ -132,7 +132,7 @@ cd ~/yonko
    ([below](#your-own-settings-userlua)).
    Sets up a login screen if the machine has none ([below](#login-screen)).
 10. Switches off / uninstalls your apps as you chose, generates the theme
-    colors (`hypr-theme apply`), and reloads everything (`hypr-reload`), or
+    colors (`yonko-theme apply`), and reloads everything (`yonko-reload`), or
     says how to start Hyprland if you aren't in it yet.
 
 It is safe to re-run (answers are remembered; a run that changes nothing of
@@ -191,7 +191,7 @@ asks before touching it:
   can't start generically (eww), the installer tells you to start it from
   `user.lua`.
 
-The answers live in `~/.local/state/yonko/apps` (`hypr-app --list` shows
+The answers live in `~/.local/state/yonko/apps` (`yonko-app --list` shows
 them), read by Hyprland ([`modules/apps.lua`](hypr/.config/hypr/modules/apps.lua))
 and the scripts. Edit it to switch, then SUPER + SHIFT + R; or re-run
 `./install.sh --reconfigure`. Everything is recorded, so `uninstall.sh`
@@ -202,7 +202,7 @@ reinstalls what was uninstalled and switches back on what was switched off.
 `~/.config/hypr/user.lua` is loaded last, after all of yonko's modules, so
 anything in it wins: monitors, keyboard layout, extra apps and shortcuts. It
 isn't part of the repo: `install.sh` creates it once (with commented
-examples), never overwrites it, and `hypr-update` leaves it alone. If your
+examples), never overwrites it, and `yonko-update` leaves it alone. If your
 old `hyprland.lua` was moved aside, copy what you want to keep from it into
 `user.lua`. `uninstall.sh` removes it only if you never edited it.
 
@@ -271,18 +271,23 @@ New files inside a folder that is linked as a whole (e.g.
 ## Updating
 
 Configs are symlinks into this repo, so on every machine an update is just a
-pull. `hypr-update` does the pull and everything around it:
+pull. `yonko-update` does the pull and everything around it:
 
 ```sh
-hypr-update            # pull, then re-run install.sh (new packages, links, theme, reload)
-hypr-update --check    # only list new commits
-hypr-update --no-packages
+yonko-update            # pull, then re-run install.sh (new packages, links, theme, reload)
+yonko-update --check    # only list new commits
+yonko-update --no-packages
 ```
 
 It stops without changing anything if files were edited on that machine
 (commit or stash them first) or if the machine has commits that aren't pushed.
-Typical flow: change things on one machine, `git push`, then run `hypr-update`
+Typical flow: change things on one machine, `git push`, then run `yonko-update`
 on the others. Open terminals pick up prompt changes in a new shell.
+
+The scripts used to be called `hypr-*` (they're yonko's, not Hyprland's). On a
+machine that still has the old names, run `hypr-update` once: it pulls, and the
+installer swaps the old links for the `yonko-*` ones. From then on it's
+`yonko-update`.
 
 ## Uninstall
 
@@ -349,7 +354,7 @@ CPU, RAM │ bell, power.
 | Notifications | `󰂚`, or `󰂛` in do-not-disturb | do not disturb | — | dismiss all (middle-click: show last) |
 | Power | `󰐥` | power modal (see below) | — | — |
 
-The Wi-Fi menu (`hypr-wifi`) lists nearby networks, strongest first: pick one
+The Wi-Fi menu (`yonko-wifi`) lists nearby networks, strongest first: pick one
 to connect (a password is asked only for new secured networks), or disconnect,
 rescan, or turn Wi-Fi on/off. The mixer, nmtui and the system monitor open in the terminal (kitty, or yours) as
 centered floating windows.
@@ -359,7 +364,7 @@ blurred backdrop, with your user name and uptime on top. Click, use the arrows +
 Enter, or press a letter: **L** lock, **E** log out, **R** restart, **S** shut
 down. Log out / restart / shut down then ask in the same style, with Cancel
 preselected: Enter on the action or **Y** confirms, **N** or Esc cancels
-(`hypr-power`, `rofi/power.rasi`).
+(`yonko-power`, `rofi/power.rasi`).
 
 ## Launcher and menus
 
@@ -368,21 +373,21 @@ with 80 px rows, big icons, a solid selected row, over a lightly blurred
 backdrop. It runs only while open.
 
 - **Apps** (SUPER + SPACE): most-used first; terminal apps open in the terminal (kitty, or yours).
-- **Calculator** (SUPER + =, `hypr-calc`, qalc): type, Enter to calculate,
+- **Calculator** (SUPER + =, `yonko-calc`, qalc): type, Enter to calculate,
   Enter on the result to copy it. E.g. `2^10`, `15% * 80`, `5 km to mi`,
   `90 min to h`, `100 fahrenheit to celsius`, `50 USD to EUR` (offline rates),
   `now + 3 days`.
 - **Emoji / symbols** (SUPER + .): Enter copies.
-- **Window switcher** (SUPER + Tab, `hypr-windows`): every window, most recent
+- **Window switcher** (SUPER + Tab, `yonko-windows`): every window, most recent
   first, with app icons.
 - **Clipboard history** (SUPER + SHIFT + V or the Waybar icon,
-  `hypr-clipboard`): Enter copies again, Shift + Delete removes an entry,
-  `hypr-clipboard --clear` wipes it all.
-- **File search** (SUPER + F, `hypr-files`): fuzzy-find any file or folder
+  `yonko-clipboard`): Enter copies again, Shift + Delete removes an entry,
+  `yonko-clipboard --clear` wipes it all.
+- **File search** (SUPER + F, `yonko-files`): fuzzy-find any file or folder
   under `~` (skips hidden files, gitignored output and `node_modules`).
   Enter opens it, Alt + Enter shows it in its folder, Shift + Enter copies the
   path.
-- **Power modal** (SUPER + Escape or the Waybar power icon, `hypr-power menu`):
+- **Power modal** (SUPER + Escape or the Waybar power icon, `yonko-power menu`):
   see Waybar above.
 
 ## Notifications
@@ -398,7 +403,7 @@ ones. Try it: `notify-send "Hello" "This is a test"`.
 
 ## Screenshots
 
-`hypr-screenshot` saves to `~/Pictures/Screenshots` **and** copies to the
+`yonko-screenshot` saves to `~/Pictures/Screenshots` **and** copies to the
 clipboard. A notification shows a thumbnail: click it to annotate in swappy
 (arrows, boxes, text, blur), or choose "Open". While selecting an area the
 screen is frozen, so menus and tooltips stay put; Esc cancels.
@@ -408,7 +413,7 @@ image, a video, an error dialog, a PDF that won't let you select) and the
 text lands in the clipboard; nothing is saved. Uses tesseract (English); only
 runs while you use it (about 1 s).
 
-From a terminal: `hypr-screenshot area|screen|window|all|text [--delay N]`.
+From a terminal: `yonko-screenshot area|screen|window|all|text [--delay N]`.
 
 ## Lock screen and idle
 
@@ -438,10 +443,10 @@ Two themes, switched as a whole:
 | **dark** | Nord "Polar Night" blue-greys, soft contrast: `#3b4252` desktop, `#2e3440` windows, `#c5ccd8` text, Nord "Aurora" accents |
 
 ```sh
-hypr-theme toggle      # or SUPER + SHIFT + T
-hypr-theme dark        # / light
-hypr-theme             # current theme
-hypr-theme apply       # re-generate after editing a palette or template
+yonko-theme toggle      # or SUPER + SHIFT + T
+yonko-theme dark        # / light
+yonko-theme             # current theme
+yonko-theme apply       # re-generate after editing a palette or template
 ```
 
 All text and terminal colors are checked for contrast (4.5:1 or better), except
@@ -457,7 +462,7 @@ deliberately faint placeholders and shell hints.
 | `templates/*` | per-app color files with `{{key}}` slots |
 | `light.kitty-extra` | light-only 256-color fixes for kitty |
 
-Hyprland reads the palette directly. For everything else `hypr-theme` renders
+Hyprland reads the palette directly. For everything else `yonko-theme` renders
 the templates into the apps' config folders (outside the repo), which their
 configs include:
 
@@ -480,7 +485,7 @@ open zsh prompts switch at their next prompt. Rendering is all-or-nothing: a
 bad template changes nothing. GTK 3 apps use stock Adwaita (light or dark).
 
 To add a theme: copy `light.colors` / `light.lua` to `<name>.*`, edit, then
-`hypr-theme <name>`.
+`yonko-theme <name>`.
 
 ## Shell prompt
 
@@ -503,7 +508,7 @@ yonko ❯ git push            <- past prompts shrink to this
 
 Icons come from the Nerd Font (a home icon replaces `~`). Colors follow the
 desktop theme in monochrome: greys for the frame, folder and branch, and the
-palette's status colors only for changes and errors. `hypr-theme` writes them
+palette's status colors only for changes and errors. `yonko-theme` writes them
 to `~/.config/yonko-zsh/colors.zsh` (from `themes/templates/yonko-zsh.zsh`),
 only while `~/.zshrc` uses the theme; open shells switch at their next prompt.
 Without that file (e.g. another machine), it uses the terminal's 16 colors. Git: `✚` staged, `●` modified, `?` untracked,
@@ -535,7 +540,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | Package  | Links to                       | Contents |
 | -------- | ------------------------------ | -------- |
 | `hypr`   | `~/.config/hypr/`              | Hyprland (Lua), themes, hyprlock, hypridle |
-| `bin`    | `~/.local/bin/`                | `hypr-*` helper scripts |
+| `bin`    | `~/.local/bin/`                | `yonko-*` helper scripts |
 | `waybar` | `~/.config/waybar/`            | bar layout and style |
 | `kitty`  | `~/.config/kitty/`             | terminal |
 | `rofi`   | `~/.config/rofi/`              | launcher layout, power modal |
@@ -546,25 +551,25 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 
 | Script | Does |
 | --- | --- |
-| `hypr-reload` | verify + reload Hyprland, Waybar, kitty, mako, hypridle (`-q` quiet, `-n` notify) |
-| `hypr-theme` | switch / re-generate themes |
-| `hypr-power` | power modal (`menu`), or `lock` / `logout` / `reboot` / `shutdown` (`--yes` skips confirming) |
-| `hypr-screenshot` | screenshots (area, screen, window, all, menu) and `text` (OCR) |
-| `hypr-clipboard` | clipboard history menu |
-| `hypr-files` | file search menu |
-| `hypr-calc` | calculator menu |
-| `hypr-windows` | window switcher |
-| `hypr-wifi` | Wi-Fi menu |
-| `hypr-internet` | internet status for Waybar |
-| `hypr-notify` | notification controls (do-not-disturb, dismiss, restore) for mako, dunst or swaync |
-| `hypr-dropdown` | drop-down terminal toggle |
-| `hypr-keys` | keybinding cheat sheet (`--print` for the terminal) |
-| `hypr-brightness` | brightness for Waybar and the brightness keys (`up` / `down`) |
-| `hypr-monitor` | system monitor: the one chosen at install (btop or htop) |
-| `hypr-mixer` | audio mixer: pulsemixer, wiremix or pavucontrol, whichever is installed |
-| `hypr-update` | pull this repo and re-run `install.sh` (`--check`, `--no-packages`) |
-| `hypr-app` | which app does a job (`hypr-app terminal`, `--list`): your install answers |
-| `hypr-term` | open the chosen terminal, optionally running a command with a window class |
+| `yonko-reload` | verify + reload Hyprland, Waybar, kitty, mako, hypridle (`-q` quiet, `-n` notify) |
+| `yonko-theme` | switch / re-generate themes |
+| `yonko-power` | power modal (`menu`), or `lock` / `logout` / `reboot` / `shutdown` (`--yes` skips confirming) |
+| `yonko-screenshot` | screenshots (area, screen, window, all, menu) and `text` (OCR) |
+| `yonko-clipboard` | clipboard history menu |
+| `yonko-files` | file search menu |
+| `yonko-calc` | calculator menu |
+| `yonko-windows` | window switcher |
+| `yonko-wifi` | Wi-Fi menu |
+| `yonko-internet` | internet status for Waybar |
+| `yonko-notify` | notification controls (do-not-disturb, dismiss, restore) for mako, dunst or swaync |
+| `yonko-dropdown` | drop-down terminal toggle |
+| `yonko-keys` | keybinding cheat sheet (`--print` for the terminal) |
+| `yonko-brightness` | brightness for Waybar and the brightness keys (`up` / `down`) |
+| `yonko-monitor` | system monitor: the one chosen at install (btop or htop) |
+| `yonko-mixer` | audio mixer: pulsemixer, wiremix or pavucontrol, whichever is installed |
+| `yonko-update` | pull this repo and re-run `install.sh` (`--check`, `--no-packages`) |
+| `yonko-app` | which app does a job (`yonko-app terminal`, `--list`): your install answers |
+| `yonko-term` | open the chosen terminal, optionally running a command with a window class |
 
 ### Hyprland config
 
@@ -615,7 +620,7 @@ Done:
 - [x] Waybar, rofi launcher + menus, kitty, mako, hyprlock / hypridle
 - [x] Screenshots, clipboard history, color picker
 - [x] GTK apps
-- [x] Light and dark themes, `hypr-theme` switcher
+- [x] Light and dark themes, `yonko-theme` switcher
 - [x] zsh prompt
 
 Not yet:

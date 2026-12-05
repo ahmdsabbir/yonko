@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Open the chosen terminal (hypr-app terminal), optionally running a command
+# Open the chosen terminal (yonko-app terminal), optionally running a command
 # in a window with its own class (so rules.lua can float it).
 #
-# Usage: hypr-term [--class NAME] [-- command args...]   (-e works like --)
+# Usage: yonko-term [--class NAME] [-- command args...]   (-e works like --)
 #
 # Knows how kitty, foot, alacritty, wezterm, ghostty, konsole, gnome-terminal,
 # ptyxis, xfce4-terminal, tilix and terminator take a command. Others get
@@ -24,10 +24,10 @@ done
 cmd=("$@")
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-term="$("$HERE/hypr-app" -n terminal 2>/dev/null || echo kitty)"
+term="$("$HERE/yonko-app" -n terminal 2>/dev/null || echo kitty)"
 command -v "$term" >/dev/null || term=kitty
 if ! command -v "$term" >/dev/null; then
-    notify-send -a hypr-term "No terminal found" "Install kitty, or set terminal= in ~/.local/state/yonko/apps." 2>/dev/null
+    notify-send -a yonko-term "No terminal found" "Install kitty, or set terminal= in ~/.local/state/yonko/apps." 2>/dev/null
     exit 1
 fi
 

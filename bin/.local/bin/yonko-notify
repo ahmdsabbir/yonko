@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Notification controls, shared by the Waybar bell and keybinds. Works with
-# the notification app chosen at install (hypr-app notifications): mako,
+# the notification app chosen at install (yonko-app notifications): mako,
 # or your own dunst or swaync.
 #
-# Usage: hypr-notify dnd          toggle do-not-disturb      (SUPER+ALT+N, bell click)
-#        hypr-notify dismiss      dismiss the newest          (SUPER+N)
-#        hypr-notify dismiss-all  dismiss all                 (SUPER+SHIFT+N, bell right-click)
-#        hypr-notify restore      bring back the last one     (SUPER+CTRL+N, bell middle-click;
+# Usage: yonko-notify dnd          toggle do-not-disturb      (SUPER+ALT+N, bell click)
+#        yonko-notify dismiss      dismiss the newest          (SUPER+N)
+#        yonko-notify dismiss-all  dismiss all                 (SUPER+SHIFT+N, bell right-click)
+#        yonko-notify restore      bring back the last one     (SUPER+CTRL+N, bell middle-click;
 #                                 swaync: opens its panel)
-#        hypr-notify status       Waybar JSON for the bell (nothing = bell hidden)
+#        yonko-notify status       Waybar JSON for the bell (nothing = bell hidden)
 
 set -uo pipefail
 
-daemon="$("$(dirname "$(readlink -f "$0")")/hypr-app" -n notifications 2>/dev/null || echo mako)"
+daemon="$("$(dirname "$(readlink -f "$0")")/yonko-app" -n notifications 2>/dev/null || echo mako)"
 case "$daemon" in
     mako)   ctl=makoctl ;;
     dunst)  ctl=dunstctl ;;
@@ -24,7 +24,7 @@ refresh_bar() { pkill -RTMIN+9 -x waybar 2>/dev/null || true; }
 
 if [[ -z "$ctl" ]] || ! command -v "$ctl" >/dev/null; then
     [[ "${1:-}" == status ]] && exit 0   # no bell
-    echo "hypr-notify: no controls for notification app '$daemon' (mako, dunst and swaync are supported)" >&2
+    echo "yonko-notify: no controls for notification app '$daemon' (mako, dunst and swaync are supported)" >&2
     exit 1
 fi
 

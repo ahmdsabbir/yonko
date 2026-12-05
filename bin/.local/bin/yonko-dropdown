@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Drop-down terminal (SUPER+SHIFT+Enter): a terminal (hypr-term) that slides in over the current screen
+# Drop-down terminal (SUPER+SHIFT+Enter): a terminal (yonko-term) that slides in over the current screen
 # and hides again, keeping its session between uses.
 #
-# Usage: hypr-dropdown
+# Usage: yonko-dropdown
 #
-# First press starts it (window class "hypr-dropdown"; rules in rules.lua put
+# First press starts it (window class "yonko-dropdown"; rules in rules.lua put
 # it, floating, on the hidden special workspace "dropdown"); every press then
 # shows / hides that workspace.
 
 set -uo pipefail
 
-CLASS="hypr-dropdown"
+CLASS="yonko-dropdown"
 toggle() { hyprctl dispatch 'hl.dsp.workspace.toggle_special("dropdown")' >/dev/null; }
 
 running() {
@@ -20,7 +20,7 @@ sys.exit(0 if any(c.get('class') == '$CLASS' for c in json.load(sys.stdin)) else
 }
 
 if ! running; then
-    setsid -f "$(dirname "$(readlink -f "$0")")/hypr-term" --class "$CLASS" >/dev/null 2>&1
+    setsid -f "$(dirname "$(readlink -f "$0")")/yonko-term" --class "$CLASS" >/dev/null 2>&1
     # Wait (up to ~3 s) for it to appear on its hidden workspace, then show it.
     for _ in $(seq 30); do
         running && break

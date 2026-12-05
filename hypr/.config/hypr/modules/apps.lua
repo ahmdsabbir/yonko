@@ -1,7 +1,7 @@
 -- Which app does each job. install.sh asks when you already have an app for
 -- a job (e.g. your own terminal or notification daemon) and writes the answers
 -- to ~/.local/state/yonko/apps; jobs not listed there use yonko's own app.
--- Edit that file, then reload (SUPER+SHIFT+R). `hypr-app --list` shows it.
+-- Edit that file, then reload (SUPER+SHIFT+R). `yonko-app --list` shows it.
 -- Usage: local apps = require("modules.apps")
 
 local apps = {

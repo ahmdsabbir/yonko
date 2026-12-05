@@ -1,7 +1,7 @@
 -- Key and mouse bindings. See https://wiki.hypr.land/configuring/core/binds/
 --
 -- Every bind carries a description, "Category: what it does", which the
--- cheat sheet (SUPER+/, hypr-keys) reads from the running Hyprland, so it is
+-- cheat sheet (SUPER+/, yonko-keys) reads from the running Hyprland, so it is
 -- always in sync. For a family of keys (arrows, 1..0), only the first gets a
 -- description, with "|label" naming the whole family: "Windows: Focus|arrows".
 
@@ -26,16 +26,16 @@ local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 -- --- Apps -----------------------------------------------------------------------
 
 bind(mainMod .. " + Return",         run(programs.terminal),            "Apps: Terminal")
-bind(mainMod .. " + SHIFT + Return", run(bin .. "hypr-dropdown"),       "Apps: Drop-down terminal (toggle)")
+bind(mainMod .. " + SHIFT + Return", run(bin .. "yonko-dropdown"),       "Apps: Drop-down terminal (toggle)")
 bind(mainMod .. " + E",              run(programs.fileManager),         "Apps: File manager")
 bind(mainMod .. " + space",          run(programs.menu),                "Apps: App launcher")
 bind(mainMod .. " + period",         run("rofimoji --action copy --skin-tone neutral"), "Apps: Emoji / symbols (copies)")
-bind(mainMod .. " + equal",          run(bin .. "hypr-calc"),           "Apps: Calculator")
-bind(mainMod .. " + SHIFT + V",      run(bin .. "hypr-clipboard"),      "Apps: Clipboard history")
-bind(mainMod .. " + F",              run(bin .. "hypr-files"),          "Apps: File search (open / show in folder / copy path)")
+bind(mainMod .. " + equal",          run(bin .. "yonko-calc"),           "Apps: Calculator")
+bind(mainMod .. " + SHIFT + V",      run(bin .. "yonko-clipboard"),      "Apps: Clipboard history")
+bind(mainMod .. " + F",              run(bin .. "yonko-files"),          "Apps: File search (open / show in folder / copy path)")
 bind(mainMod .. " + SHIFT + C",      run("c=$(hyprpicker -a -f hex) && notify-send -a 'Color picker' \"$c\" 'Copied to clipboard'"),
                                                                         "Apps: Color picker (copies the hex code)")
-bind(mainMod .. " + slash",          run(bin .. "hypr-keys"),           "Apps: Keybinding cheat sheet")
+bind(mainMod .. " + slash",          run(bin .. "yonko-keys"),           "Apps: Keybinding cheat sheet")
 
 -- --- Windows --------------------------------------------------------------------
 
@@ -44,7 +44,7 @@ local closeWindowBind = bind(mainMod .. " + C", hl.dsp.window.close(), "Windows:
 bind(mainMod .. " + V",   hl.dsp.window.float({ action = "toggle" }), "Windows: Toggle floating")
 bind(mainMod .. " + P",   hl.dsp.window.pseudo(),                     "Windows: Pseudo-tile")
 bind(mainMod .. " + J",   hl.dsp.layout("togglesplit"),               "Windows: Toggle split direction") -- dwindle only
-bind(mainMod .. " + Tab", run(bin .. "hypr-windows"),                 "Windows: Window switcher (all workspaces)")
+bind(mainMod .. " + Tab", run(bin .. "yonko-windows"),                 "Windows: Window switcher (all workspaces)")
 
 -- Move focus / swap with the neighbour (also across monitors)
 bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }),  "Windows: Move focus|arrows")
@@ -84,30 +84,30 @@ bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 bind(mainMod .. " + S",       hl.dsp.workspace.toggle_special("magic"),            "Workspaces: Show / hide scratchpad")
 bind(mainMod .. " + ALT + S", hl.dsp.window.move({ workspace = "special:magic" }), "Workspaces: Move window to scratchpad")
 
--- --- Screenshots (hypr-screenshot: ~/Pictures/Screenshots + clipboard) -------------
+-- --- Screenshots (yonko-screenshot: ~/Pictures/Screenshots + clipboard) -------------
 
-bind(mainMod .. " + SHIFT + S", run(bin .. "hypr-screenshot area"),   "Screenshots: Area (drag to select)")
-bind("Print",                   run(bin .. "hypr-screenshot area"),   "Screenshots: Area (drag to select)")
-bind("SHIFT + Print",           run(bin .. "hypr-screenshot screen"), "Screenshots: This monitor")
-bind("CTRL + Print",            run(bin .. "hypr-screenshot window"), "Screenshots: Active window")
-bind(mainMod .. " + Print",     run(bin .. "hypr-screenshot menu"),   "Screenshots: Menu (with delays)")
-bind(mainMod .. " + SHIFT + X", run(bin .. "hypr-screenshot text"),   "Screenshots: Copy the text in an area (OCR)")
+bind(mainMod .. " + SHIFT + S", run(bin .. "yonko-screenshot area"),   "Screenshots: Area (drag to select)")
+bind("Print",                   run(bin .. "yonko-screenshot area"),   "Screenshots: Area (drag to select)")
+bind("SHIFT + Print",           run(bin .. "yonko-screenshot screen"), "Screenshots: This monitor")
+bind("CTRL + Print",            run(bin .. "yonko-screenshot window"), "Screenshots: Active window")
+bind(mainMod .. " + Print",     run(bin .. "yonko-screenshot menu"),   "Screenshots: Menu (with delays)")
+bind(mainMod .. " + SHIFT + X", run(bin .. "yonko-screenshot text"),   "Screenshots: Copy the text in an area (OCR)")
 
--- --- Notifications (mako, or the app chosen at install: hypr-notify) ---------
+-- --- Notifications (mako, or the app chosen at install: yonko-notify) ---------
 
-bind(mainMod .. " + N",         run(bin .. "hypr-notify dismiss"),     "Notifications: Dismiss newest")
-bind(mainMod .. " + SHIFT + N", run(bin .. "hypr-notify dismiss-all"), "Notifications: Dismiss all")
-bind(mainMod .. " + CTRL + N",  run(bin .. "hypr-notify restore"),     "Notifications: Bring back the last one")
-bind(mainMod .. " + ALT + N",   run(bin .. "hypr-notify dnd"),         "Notifications: Do not disturb")
+bind(mainMod .. " + N",         run(bin .. "yonko-notify dismiss"),     "Notifications: Dismiss newest")
+bind(mainMod .. " + SHIFT + N", run(bin .. "yonko-notify dismiss-all"), "Notifications: Dismiss all")
+bind(mainMod .. " + CTRL + N",  run(bin .. "yonko-notify restore"),     "Notifications: Bring back the last one")
+bind(mainMod .. " + ALT + N",   run(bin .. "yonko-notify dnd"),         "Notifications: Do not disturb")
 
 -- --- System -----------------------------------------------------------------------
 
-bind(mainMod .. " + L",         run(bin .. "hypr-power lock"),    "System: Lock screen")
-bind(mainMod .. " + Escape",    run(bin .. "hypr-power menu"),    "System: Power menu")
+bind(mainMod .. " + L",         run(bin .. "yonko-power lock"),    "System: Lock screen")
+bind(mainMod .. " + Escape",    run(bin .. "yonko-power menu"),    "System: Power menu")
 bind(mainMod .. " + M",         run("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"),
                                                                   "System: Exit Hyprland")
-bind(mainMod .. " + SHIFT + T", run(bin .. "hypr-theme toggle"),  "System: Switch light / dark theme")
-bind(mainMod .. " + SHIFT + R", run(bin .. "hypr-reload"),        "System: Reload all configs")
+bind(mainMod .. " + SHIFT + T", run(bin .. "yonko-theme toggle"),  "System: Switch light / dark theme")
+bind(mainMod .. " + SHIFT + R", run(bin .. "yonko-reload"),        "System: Reload all configs")
 
 -- --- Media keys (work on the lock screen too) -------------------------------------
 
@@ -116,8 +116,8 @@ bind("XF86AudioRaiseVolume",  run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%
 bind("XF86AudioLowerVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      nil, held)
 bind("XF86AudioMute",         run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     "Media: Mute", held)
 bind("XF86AudioMicMute",      run("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   "Media: Mute microphone", held)
-bind("XF86MonBrightnessUp",   run(bin .. "hypr-brightness up"),                      "Media: Brightness up / down|brightness keys", held)
-bind("XF86MonBrightnessDown", run(bin .. "hypr-brightness down"),                    nil, held)
+bind("XF86MonBrightnessUp",   run(bin .. "yonko-brightness up"),                      "Media: Brightness up / down|brightness keys", held)
+bind("XF86MonBrightnessDown", run(bin .. "yonko-brightness down"),                    nil, held)
 
 -- Requires playerctl
 local locked = { locked = true }

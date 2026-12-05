@@ -47,7 +47,7 @@ typeset -gi _yonko_stashes=0 _yonko_exit=0 _yonko_fd=0 _yonko_first_prompt=1
 # Each part of the prompt has a color role. Defaults are the terminal's 16
 # colors, so the prompt follows any terminal theme. Override them with:
 #   1. ~/.config/yonko-zsh/colors.zsh, which sets _yonko_theme_colors. The yonko
-#      dotfiles' `hypr-theme` writes it to match the desktop theme; open shells
+#      dotfiles' `yonko-theme` writes it to match the desktop theme; open shells
 #      pick up a change at their next prompt.
 #   2. YONKO_ZSH_COLORS in ~/.zshrc, e.g. YONKO_ZSH_COLORS=(folder blue err 1).
 # Values: color names, 0-255, or '#rrggbb' (needs a truecolor terminal).

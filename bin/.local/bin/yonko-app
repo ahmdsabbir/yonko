@@ -4,9 +4,9 @@
 # not listed there use yonko's own app. Hyprland reads the same file
 # (modules/apps.lua).
 #
-# Usage: hypr-app JOB      the command, e.g. "kitty" or "swayidle -w"
-#        hypr-app -n JOB   only the program name, e.g. "swayidle"
-#        hypr-app --list   every job and its app
+# Usage: yonko-app JOB      the command, e.g. "kitty" or "swayidle -w"
+#        yonko-app -n JOB   only the program name, e.g. "swayidle"
+#        yonko-app --list   every job and its app
 #
 # Jobs: terminal filemanager launcher screenshot lock notifications bar idle polkit
 
@@ -44,7 +44,7 @@ case "${1:-}" in
 esac
 
 job="${1:-}"
-[[ -n "${APP[$job]+x}" ]] || { echo "hypr-app: unknown job: $job (see --help)" >&2; exit 2; }
+[[ -n "${APP[$job]+x}" ]] || { echo "yonko-app: unknown job: $job (see --help)" >&2; exit 2; }
 value="${APP[$job]}"
 if (( name_only )); then
     value="${value%% *}"

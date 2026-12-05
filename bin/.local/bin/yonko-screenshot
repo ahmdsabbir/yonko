@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Screenshots: save to ~/Pictures/Screenshots and copy to the clipboard.
 #
-# Usage: hypr-screenshot area          drag to select (screen frozen)   Print
-#        hypr-screenshot screen        the focused monitor              SHIFT+Print
-#        hypr-screenshot window        the active window                CTRL+Print
-#        hypr-screenshot all           every monitor
-#        hypr-screenshot text          copy the TEXT in an area (OCR)   SUPER+SHIFT+X
-#        hypr-screenshot menu          pick one in rofi (+ delays)      SUPER+Print
+# Usage: yonko-screenshot area          drag to select (screen frozen)   Print
+#        yonko-screenshot screen        the focused monitor              SHIFT+Print
+#        yonko-screenshot window        the active window                CTRL+Print
+#        yonko-screenshot all           every monitor
+#        yonko-screenshot text          copy the TEXT in an area (OCR)   SUPER+SHIFT+X
+#        yonko-screenshot menu          pick one in rofi (+ delays)      SUPER+Print
 #
 #   --delay N   wait N seconds first (e.g. to open a menu)
 #
@@ -24,7 +24,7 @@ PICTURES="$(xdg-user-dir PICTURES 2>/dev/null || true)"
 DIR="$PICTURES/Screenshots"
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 
-die() { notify-send -u low -a Screenshot "Screenshot failed" "$1" 2>/dev/null; echo "hypr-screenshot: $1" >&2; exit 1; }
+die() { notify-send -u low -a Screenshot "Screenshot failed" "$1" 2>/dev/null; echo "yonko-screenshot: $1" >&2; exit 1; }
 
 for cmd in grim wl-copy; do
     command -v "$cmd" >/dev/null || die "$cmd is not installed (see packages.*.txt)"
@@ -150,8 +150,8 @@ wl-copy --type image/png < "$file"
         -A default=Annotate -A open=Open \
         "Screenshot saved" "Copied to clipboard · click to annotate\n${file/#$HOME/\~}" 2>/dev/null)"
     case "$action" in
-        default)  # the editor chosen at install (hypr-app screenshot): swappy or satty
-            editor="$("$(dirname "$(readlink -f "$SELF")")/hypr-app" -n screenshot 2>/dev/null || echo swappy)"
+        default)  # the editor chosen at install (yonko-app screenshot): swappy or satty
+            editor="$("$(dirname "$(readlink -f "$SELF")")/yonko-app" -n screenshot 2>/dev/null || echo swappy)"
             command -v "$editor" >/dev/null || editor=swappy
             case "$editor" in
                 satty)  command -v satty  >/dev/null && satty --filename "$file" --output-filename "$file" ;;

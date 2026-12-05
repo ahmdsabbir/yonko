@@ -4,7 +4,7 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
 -- Our scripts live in ~/.local/bin. Make sure apps started from Hyprland
--- (e.g. rofi running "hypr-term") find them, even if the login shell's
+-- (e.g. rofi running "yonko-term") find them, even if the login shell's
 -- profile didn't add it.
 local home = os.getenv("HOME")
 local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"

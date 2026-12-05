@@ -3,9 +3,9 @@
 # text and accents are soft blue-grey tints of the same family, status and
 # terminal colors are Nord's "Aurora" hues (red and magenta lifted slightly so
 # they stay readable on 2e3440).
-# THE palette for this theme: Hyprland reads it directly; hypr-theme renders
+# THE palette for this theme: Hyprland reads it directly; yonko-theme renders
 # themes/templates/* from it for kitty, Waybar, rofi, hyprlock, mako and GTK.
-# Format: key = value (hex without "#"). Run `hypr-theme apply` after editing.
+# Format: key = value (hex without "#"). Run `yonko-theme apply` after editing.
 
 color_scheme = prefer-dark    # GTK / browsers / Electron
 

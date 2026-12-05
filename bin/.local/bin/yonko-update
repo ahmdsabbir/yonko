@@ -3,7 +3,7 @@
 # installs new packages, links new files, removes links to deleted ones,
 # regenerates the theme colors and reloads everything.
 #
-# Usage: hypr-update [--check] [--no-packages]
+# Usage: yonko-update [--check] [--no-packages]
 #
 #   --check         Only show what's new upstream; change nothing.
 #   --no-packages   Skip installing packages (links, theme and reload only).
@@ -28,7 +28,7 @@ main() {
         shift
     done
 
-    # This script is linked from the repo: <repo>/bin/.local/bin/hypr-update.
+    # This script is linked from the repo: <repo>/bin/.local/bin/yonko-update.
     local repo
     repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd)"
     command -v git >/dev/null || die "git is not installed."

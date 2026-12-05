@@ -29,7 +29,7 @@ rofimoji
 qalculate
 
 # Audio controls (wpctl), mixer (Waybar right-click on volume/mic)
-# (Fedora has no pulsemixer; hypr-mixer uses wiremix instead)
+# (Fedora has no pulsemixer; yonko-mixer uses wiremix instead)
 wireplumber
 wiremix
 
