@@ -60,7 +60,7 @@
     },
     "group/session": {
         "orientation": "inherit",
-        "modules": ["custom/notifications", "custom/power"]
+        "modules": ["custom/settings", "custom/notifications", "custom/power"]
     },
 
     // CPU + RAM side by side as one group (#resources in style.css).
@@ -186,6 +186,15 @@
         "tooltip": true,
         "tooltip-format": "Clipboard history · click to open (SUPER+SHIFT+V)\nIn the list: Enter copies · Shift+Delete removes",
         "on-click": "$HOME/.local/bin/yonko-clipboard"
+    },
+
+    // Settings: click opens the settings menu (yonko-settings): theme,
+    // displays, Wi-Fi, sound, notifications, apps, editor, updates.
+    "custom/settings": {
+        "format": "󰒓",
+        "tooltip": true,
+        "tooltip-format": "Settings · click: theme, displays, apps, updates... (SUPER+I)",
+        "on-click": "$HOME/.local/bin/yonko-settings"
     },
 
     // Notifications (mako): bell, or a crossed bell in do-not-disturb.

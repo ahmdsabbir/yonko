@@ -1,0 +1,693 @@
+#!/usr/bin/env python3
+"""yonko settings (SUPER+I, Waybar gear): every yonko setting in one menu.
+
+Usage: yonko-settings                 the menu
+       yonko-settings show            every setting and its value
+       yonko-settings get KEY         one value
+       yonko-settings set KEY VALUE   change one
+
+Keys:  theme             light | dark (yonko-theme list)
+       notifications     on | dnd (do not disturb)
+       editor            gnome | nvim (opens text files)
+       system-monitor    btop | htop (Waybar CPU / RAM click)
+       app.JOB           the app for a job, e.g. app.terminal foot
+                         (jobs: terminal filemanager launcher screenshot lock
+                         notifications bar idle polkit; "" = nothing)
+       displays, login   shown only: change displays in the menu or with
+                         yonko-displays; the login screen with install.sh
+
+Changes apply at once and are kept in ~/.local/state/yonko (the same files
+install.sh writes), never in the repo, so yonko-update keeps working.
+"""
+
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+BIN = os.path.join(HOME, ".local", "bin")
+CONFIG = os.environ.get("XDG_CONFIG_HOME", HOME + "/.config")
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", HOME + "/.local/state"), "yonko")
+APPS_FILE = os.path.join(STATE_DIR, "apps")
+LOG_FILE = os.path.join(STATE_DIR, "changes.log")
+USER_LUA = os.path.join(CONFIG, "hypr", "user.lua")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+
+# Same tables as install.sh (JOBS, JOB_LABEL, OURS, ALTS, ALT_CMD): keep in sync.
+JOBS = ["terminal", "filemanager", "launcher", "screenshot", "lock",
+        "notifications", "bar", "idle", "polkit"]
+JOB_LABEL = {
+    "terminal": "Terminal", "filemanager": "File manager", "launcher": "App launcher",
+    "screenshot": "Screenshot editor", "lock": "Lock screen", "notifications": "Notifications",
+    "bar": "Bar", "idle": "Idle (dim, lock)", "polkit": "Password prompts",
+}
+JOB_ICON = {
+    "terminal": "󰆍", "filemanager": "󰉋", "launcher": "󰀻", "screenshot": "󰹑", "lock": "󰌾",
+    "notifications": "󰂚", "bar": "󰕮", "idle": "󰒲", "polkit": "󰟵",
+}
+CLASH_JOBS = {"notifications", "bar", "idle", "polkit"}   # one at a time: restarted on change
+OURS = {
+    "terminal": "kitty", "filemanager": "nautilus", "launcher": "rofi -show drun",
+    "screenshot": "swappy", "lock": "hyprlock", "notifications": "mako", "bar": "waybar",
+    "idle": "hypridle", "polkit": "hyprpolkitagent",
+}
+ALTS = {
+    "terminal": "foot alacritty wezterm ghostty konsole gnome-terminal ptyxis xfce4-terminal tilix terminator",
+    "filemanager": "thunar dolphin nemo pcmanfm pcmanfm-qt caja",
+    "launcher": "fuzzel wofi tofi walker anyrun",
+    "screenshot": "satty",
+    "lock": "swaylock gtklock",
+    "notifications": "dunst swaync fnott",
+    "bar": "hyprpanel ironbar nwg-panel eww ags quickshell",
+    "idle": "swayidle",
+    "polkit": "/usr/libexec/polkit-gnome-authentication-agent-1 /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 "
+              "/usr/libexec/polkit-kde-authentication-agent-1 /usr/lib/*/libexec/polkit-kde-authentication-agent-1 "
+              "/usr/libexec/polkit-mate-authentication-agent-1 /usr/lib/*/polkit-mate/polkit-mate-authentication-agent-1 "
+              "lxpolkit lxqt-policykit-agent",
+}
+ALT_CMD = {"wofi": "wofi --show drun", "tofi": "tofi-drun --drun-launch=true", "swayidle": "swayidle -w",
+           "ags": "ags run", "quickshell": "qs", "eww": ""}
+# Our apps whose config lives in this repo (linked by install.sh).
+JOB_STOW = {"terminal": ("kitty", "kitty/kitty.conf"), "notifications": ("mako", "mako/config"),
+            "bar": ("waybar", "waybar/config.jsonc")}
+
+EDITORS = {  # choice -> (label, program, desktop entry)
+    "gnome": ("GNOME Text Editor", "gnome-text-editor", "org.gnome.TextEditor.desktop"),
+    "nvim": ("Neovim (in a terminal)", "nvim", "yonko-nvim.desktop"),
+}
+EDITOR_MIME_TYPES = ["text/plain", "text/markdown", "text/x-log"]
+NVIM_DESKTOP = os.path.join(os.environ.get("XDG_DATA_HOME", HOME + "/.local/share"), "applications", "yonko-nvim.desktop")
+MONITORS = {"btop": "btop: graphs for CPU, memory, disks, network", "htop": "htop: the classic process list"}
+
+# --------------------------------------------------------------------------
+# Small helpers
+# --------------------------------------------------------------------------
+
+def sh(*args, **kw):
+    """Run a command, return its stdout ("" if it's missing or fails)."""
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=kw.get("timeout", 5)).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def quiet(*args):
+    subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def start(cmd):
+    """Start a command in the background. Under Hyprland it's started by
+    Hyprland itself, so it doesn't belong to (or end with) this menu."""
+    if in_hyprland():
+        lua = 'hl.exec_cmd("%s")' % cmd.replace("\\", "\\\\").replace('"', '\\"')
+        if sh("hyprctl", "eval", lua) == "ok":
+            return
+    subprocess.Popen(["sh", "-c", cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def notify(title, body=""):
+    quiet("notify-send", "-a", "yonko-settings", title, body)
+
+
+def have(prog):
+    return bool(prog) and (os.access(prog, os.X_OK) if prog.startswith("/") else shutil.which(prog) is not None)
+
+
+def name_of(cmd):
+    return os.path.basename((cmd or "").split(" ")[0]) if cmd else ""
+
+
+def read_state(name):
+    try:
+        with open(os.path.join(STATE_DIR, name)) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def write_state(name, value):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(os.path.join(STATE_DIR, name), "w") as f:
+        f.write(value + "\n")
+
+
+def record(*fields):
+    """Add a line to install.sh's change log, so uninstall.sh undoes it too."""
+    if os.path.exists(LOG_FILE):
+        with open(LOG_FILE, "a") as f:
+            f.write("\t".join(fields) + "\n")
+
+
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def in_hyprland():
+    return bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+
+# --------------------------------------------------------------------------
+# Settings: read
+# --------------------------------------------------------------------------
+
+def themes():
+    return sh(os.path.join(BIN, "yonko-theme"), "list").split()
+
+
+def theme():
+    return sh(os.path.join(BIN, "yonko-theme")) or read_state("theme")
+
+
+def dnd():
+    try:
+        return json.loads(sh(os.path.join(BIN, "yonko-notify"), "status") or "{}").get("class") == "dnd"
+    except json.JSONDecodeError:
+        return False
+
+
+def apps():
+    """Job -> command: yonko's apps, overridden by the apps file."""
+    result = dict(OURS)
+    try:
+        with open(APPS_FILE) as f:
+            for line in f:
+                if "=" in line and not line.lstrip().startswith("#"):
+                    key, value = line.split("=", 1)
+                    if key.strip() in result:
+                        result[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return result
+
+
+def editor():
+    """gnome | nvim | the desktop entry text files open in now."""
+    current = sh("xdg-mime", "query", "default", "text/plain")
+    for choice, (_, _, desktop) in EDITORS.items():
+        if current == desktop:
+            return choice
+    return current.removesuffix(".desktop") or "none"
+
+
+def app_name(desktop_id):
+    """"dev.zed.Zed" -> "Zed": the Name= of a desktop entry."""
+    dirs = [os.environ.get("XDG_DATA_HOME", HOME + "/.local/share")] + \
+        os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+    for d in dirs:
+        try:
+            with open(os.path.join(d, "applications", desktop_id + ".desktop")) as f:
+                for line in f:
+                    if line.startswith("Name="):
+                        return line[5:].strip()
+        except OSError:
+            continue
+    return desktop_id
+
+
+def system_monitor():
+    saved = read_state("monitor")
+    if saved:
+        return saved
+    return "btop" if have("btop") else "htop" if have("htop") else "none"
+
+
+def login_screen():
+    link = "/etc/systemd/system/display-manager.service"
+    if os.path.islink(link):
+        return os.path.basename(os.readlink(link)).removesuffix(".service")
+    for dm in ("ly@tty2",):
+        if glob.glob("/etc/systemd/system/*.wants/%s.service" % dm):
+            return dm.split("@")[0]
+    return "none (text console)"
+
+
+def displays():
+    try:
+        mons = json.loads(sh("hyprctl", "monitors", "all", "-j") or "[]")
+    except json.JSONDecodeError:
+        return []
+    return mons
+
+
+def displays_summary(mons):
+    on = [m for m in mons if not m.get("disabled")]
+    if not mons:
+        return "unknown"
+    if len(mons) == 1:
+        m = mons[0]
+        return "%dx%d @ %d Hz" % (m["width"], m["height"], round(m["refreshRate"]))
+    if any(m.get("mirrorOf") not in (None, "none") for m in on):
+        return "%d screens, mirrored" % len(mons)
+    if len(on) < len(mons):
+        return "%d of %d screens on" % (len(on), len(mons))
+    return "%d screens, side by side" % len(mons)
+
+
+def wifi():
+    if not have("nmcli"):
+        return None
+    if sh("nmcli", "radio", "wifi") == "disabled":
+        return "off"
+    for line in sh("nmcli", "-t", "-f", "TYPE,NAME", "connection", "show", "--active").splitlines():
+        kind, _, name = line.partition(":")
+        if kind == "802-11-wireless":
+            return name
+    for line in sh("nmcli", "-t", "-f", "TYPE,STATE", "device").splitlines():
+        if line.startswith("ethernet:connected"):
+            return "Ethernet"
+    return "not connected"
+
+
+def sound():
+    if not have("wpctl"):
+        return None
+    out = sh("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")   # "Volume: 0.60 [MUTED]"
+    try:
+        vol = "%d%%" % round(float(out.split()[1]) * 100)
+    except (IndexError, ValueError):
+        return "no output"
+    return vol + (", muted" if "MUTED" in out else "")
+
+
+def installed_apps(job):
+    """(command, label) for each installed app that can do a job: ours first."""
+    found = []
+    ours = OURS[job]
+    if job == "polkit":
+        if any(os.access(p, os.X_OK) for p in ("/usr/libexec/hyprpolkitagent", "/usr/lib/hyprpolkitagent/hyprpolkitagent")) \
+                or sh("systemctl", "--user", "cat", "hyprpolkitagent.service"):
+            found.append((ours, "hyprpolkitagent (yonko's)"))
+    elif have(name_of(ours)):
+        found.append((ours, "%s (yonko's)" % name_of(ours)))
+    seen = set()
+    for alt in ALTS[job].split():
+        paths = glob.glob(alt) if alt.startswith("/") else ([shutil.which(alt)] if shutil.which(alt) else [])
+        for path in paths:
+            if not os.access(path, os.X_OK) or path in seen:
+                continue
+            seen.add(path)
+            n = name_of(path)
+            cmd = ALT_CMD[n] if n in ALT_CMD else (n if shutil.which(n) else path)
+            if cmd:   # "" = can't be started generically
+                found.append((cmd, n))
+    return found
+
+# --------------------------------------------------------------------------
+# Settings: change
+# --------------------------------------------------------------------------
+
+def set_theme(name):
+    if name not in themes():
+        raise ValueError("no theme called %s (themes: %s)" % (name, ", ".join(themes())))
+    quiet(os.path.join(BIN, "yonko-theme"), name)
+
+
+def set_dnd(on):
+    if dnd() != on:
+        quiet(os.path.join(BIN, "yonko-notify"), "dnd")
+
+
+def write_apps(new):
+    current = apps()
+    current.update(new)
+    header = []
+    try:
+        with open(APPS_FILE) as f:
+            header = [l.rstrip("\n") for l in f if l.startswith("#")]
+    except OSError:
+        pass
+    header = header or ["# Which app yonko uses for each job. Written by install.sh and yonko-settings;",
+                        "# read by Hyprland (modules/apps.lua) and the scripts (yonko-app).",
+                        "# Edit a line to switch apps, then reload (SUPER+SHIFT+R). Empty = nothing."]
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(APPS_FILE + ".tmp", "w") as f:
+        f.write("\n".join(header + ["%s=%s" % (j, current[j]) for j in JOBS]) + "\n")
+    os.replace(APPS_FILE + ".tmp", APPS_FILE)
+
+
+def stop_app(cmd):
+    n = name_of(cmd)
+    if not n:
+        return
+    if cmd == "hyprpolkitagent":
+        quiet("systemctl", "--user", "stop", "hyprpolkitagent")
+    elif len(n) <= 15:
+        quiet("pkill", "-x", n)
+    else:
+        quiet("pkill", "-f", cmd.split(" ")[0])
+
+
+def start_app(cmd):
+    if not cmd:
+        return
+    if cmd == "hyprpolkitagent":
+        quiet("systemctl", "--user", "start", "hyprpolkitagent")
+    else:
+        start(cmd)
+
+
+def linked(rel):
+    """True if ~/.config/<rel> is yonko's (a link into this repo)."""
+    path = os.path.realpath(os.path.join(CONFIG, rel))
+    return path.startswith(REPO + os.sep)
+
+
+def set_app(job, cmd):
+    """Switch the app for a job; returns a note for the user (or "")."""
+    if job not in JOBS:
+        raise ValueError("no job called %s (jobs: %s)" % (job, " ".join(JOBS)))
+    old = apps()[job]
+    if cmd == old:
+        return ""
+    if cmd and not have(name_of(cmd)) and cmd not in [c for c, _ in installed_apps(job)]:
+        raise ValueError("%s isn't installed" % name_of(cmd))
+    write_apps({job: cmd})
+    notes = []
+    restart = job in CLASH_JOBS and in_hyprland()
+    if restart:
+        stop_app(old)
+    # Theme files follow the apps (kitty / Waybar / mako / hyprlock get ours
+    # only when they're the chosen app); keybinds and rules follow on reload.
+    # Before starting the new app: the reload signals Waybar (SIGUSR2), which
+    # kills a Waybar that's still starting.
+    if in_hyprland():
+        quiet(os.path.join(BIN, "yonko-theme"), "apply")
+        quiet("hyprctl", "reload")
+    if restart:
+        start_app(cmd)
+        n = name_of(old)
+        if n and sh("systemctl", "--user", "is-enabled", n + ".service") == "enabled":
+            notes.append("%s also starts by itself at login: systemctl --user disable %s" % (n, n))
+    if job in JOB_STOW and cmd == OURS[job] and not linked(JOB_STOW[job][1]):
+        notes.append("%s's yonko config isn't linked yet: run yonko-update --no-packages" % JOB_STOW[job][0])
+    return "\n".join(notes)
+
+
+def user_default(mime):
+    """The user's own default for a type in mimeapps.list ("" = system default)."""
+    section = ""
+    try:
+        with open(os.path.join(CONFIG, "mimeapps.list")) as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    section = line
+                elif section == "[Default Applications]" and line.startswith(mime + "="):
+                    return line.split("=", 1)[1]
+    except OSError:
+        pass
+    return ""
+
+
+def set_editor(choice):
+    if choice not in EDITORS:
+        raise ValueError("choose: %s" % " | ".join(EDITORS))
+    label, prog, desktop = EDITORS[choice]
+    if not have(prog):
+        raise ValueError("%s isn't installed" % prog)
+    if not have("xdg-mime"):
+        raise ValueError("xdg-mime is missing (package xdg-utils)")
+    if choice == "nvim" and not os.path.exists(NVIM_DESKTOP):
+        os.makedirs(os.path.dirname(NVIM_DESKTOP), exist_ok=True)
+        with open(NVIM_DESKTOP, "w") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=Neovim\nGenericName=Text Editor\n"
+                    "Comment=Edit text files in Neovim, in a terminal window\nTryExec=nvim\n"
+                    "Exec=%s/yonko-term --class nvim -- nvim %%F\nIcon=nvim\nTerminal=false\nNoDisplay=true\n"
+                    "MimeType=text/plain;text/markdown;text/x-log;\nCategories=Utility;TextEditor;\n" % BIN)
+        record("file", NVIM_DESKTOP)
+    for mime in EDITOR_MIME_TYPES:
+        if sh("xdg-mime", "query", "default", mime) == desktop:
+            continue
+        previous = user_default(mime)
+        quiet("xdg-mime", "default", desktop, mime)
+        record("mime", mime, previous)
+    write_state("editor", choice)
+
+
+def set_system_monitor(choice):
+    if choice not in MONITORS:
+        raise ValueError("choose: %s" % " | ".join(MONITORS))
+    if not have(choice):
+        raise ValueError("%s isn't installed" % choice)
+    write_state("monitor", choice)
+    quiet(os.path.join(BIN, "yonko-theme"), "apply", "--no-reload")   # btop's theme
+
+# --------------------------------------------------------------------------
+# get / set / show
+# --------------------------------------------------------------------------
+
+def get(key):
+    if key == "theme":
+        return theme()
+    if key == "notifications":
+        return "dnd" if dnd() else "on"
+    if key == "editor":
+        return editor()
+    if key == "system-monitor":
+        return system_monitor()
+    if key == "login":
+        return login_screen()
+    if key == "displays":
+        return displays_summary(displays())
+    if key.startswith("app.") and key[4:] in JOBS:
+        return apps()[key[4:]]
+    raise KeyError(key)
+
+
+def set_(key, value):
+    if key == "theme":
+        set_theme(value)
+    elif key == "notifications":
+        if value not in ("on", "dnd", "off"):
+            raise ValueError("choose: on | dnd")
+        set_dnd(value != "on")
+    elif key == "editor":
+        set_editor(value)
+    elif key == "system-monitor":
+        set_system_monitor(value)
+    elif key.startswith("app."):
+        note = set_app(key[4:], value)
+        if note:
+            print(note)
+    elif key in ("displays", "login"):
+        raise ValueError("%s can't be set here (see --help)" % key)
+    else:
+        raise KeyError(key)
+
+
+def show():
+    keys = ["theme", "displays", "notifications", "editor", "system-monitor", "login"] + ["app." + j for j in JOBS]
+    for k in keys:
+        print("%-18s %s" % (k, get(k) or '""'))
+
+# --------------------------------------------------------------------------
+# Menu
+# --------------------------------------------------------------------------
+
+WIDTH = 22   # label column (rofi's font is monospace)
+
+
+def row(icon, label, value=""):
+    text = "%s  %s" % (icon, esc(label))
+    if value:
+        text = "%s  %-*s<span alpha='55%%'>%s</span>" % (icon, WIDTH, esc(label), esc(value))
+    return text
+
+
+def rofi(rows, prompt, placeholder, selected=0, mesg=None):
+    """Show rows; return the picked index, or None."""
+    args = ["rofi", "-dmenu", "-i", "-format", "i", "-no-show-icons", "-no-custom", "-markup-rows",
+            "-p", prompt, "-selected-row", str(selected),
+            "-theme-str", 'entry { placeholder: "%s"; } element { children: [ element-text ]; padding: 10px 14px; }'
+            % placeholder.replace('"', "'")]
+    if mesg:
+        args += ["-mesg", mesg]
+    r = subprocess.run(args, input="\n".join(rows), capture_output=True, text=True)
+    out = r.stdout.strip()
+    return int(out) if out.isdigit() else None
+
+
+def choose(prompt, placeholder, options, current):
+    """options: [(value, label)]; the current one is marked and preselected."""
+    rows, sel = [], 0
+    for i, (value, label) in enumerate(options):
+        mark = value == current
+        sel = i if mark else sel
+        rows.append(("󰄬  " if mark else "    ") + esc(label))
+    rows.append("󰁍  Back")
+    idx = rofi(rows, prompt, placeholder, sel)
+    if idx is None or idx >= len(options):
+        return None
+    return options[idx][0]
+
+
+def run_tool(*args):
+    """Hand over to another menu / tool and leave."""
+    os.execv(args[0], list(args))
+
+
+def menu():
+    selected = 0
+    while True:
+        a = apps()
+        dnd_on = dnd()
+        mons = displays()
+        items = []   # (row, action)
+
+        items.append((row("󰔎", "Theme", theme().capitalize()), "theme"))
+        items.append((row("󰍹", "Displays", displays_summary(mons)), "displays"))
+        w = wifi()
+        if w is not None:
+            items.append((row("󰖩", "Wi-Fi", w), "wifi"))
+        s = sound()
+        if s is not None:
+            items.append((row("󰕾", "Sound", s), "sound"))
+        items.append((row("󰂛" if dnd_on else "󰂚", "Notifications",
+                          "Do not disturb" if dnd_on else "On"), "dnd"))
+        ed = editor()
+        items.append((row("󰈙", "Text editor", EDITORS[ed][0] if ed in EDITORS else app_name(ed)), "editor"))
+        items.append((row("󰍛", "System monitor", system_monitor()), "monitor"))
+        mine = [j for j in JOBS if a[j] != OURS[j]]
+        items.append((row("󰀻", "Apps", "yonko's" if not mine else
+                          "yours: " + ", ".join(name_of(a[j]) or "none" for j in mine)), "apps"))
+        items.append((row("󰌌", "Keyboard shortcuts"), "keys"))
+        items.append((row("󰏫", "Your own settings", "user.lua"), "user"))
+        items.append((row("󰚰", "Update yonko"), "update"))
+        items.append((row("󰑓", "Reload everything"), "reload"))
+
+        version = sh("git", "-C", REPO, "log", "-1", "--format=%h %cs")
+        hypr = sh("hyprctl", "version", "-j")
+        try:
+            hypr = json.loads(hypr).get("tag", "").lstrip("v")
+        except json.JSONDecodeError:
+            hypr = ""
+        mesg = "yonko %s%s" % (version or "", (" · Hyprland " + hypr) if hypr else "")
+
+        idx = rofi([r for r, _ in items], "settings", "Settings · type to search", selected, esc(mesg))
+        if idx is None:
+            return
+        selected = idx
+        action = items[idx][1]
+        try:
+            if not act(action):
+                return
+        except ValueError as e:
+            notify("Couldn't change that", str(e))
+
+
+def act(action):
+    """Do a menu action; True = show the menu again."""
+    if action == "theme":
+        t = theme()
+        pick = choose("theme", "Theme", [(n, n.capitalize()) for n in themes()], t)
+        if pick and pick != t:
+            set_theme(pick)
+    elif action == "displays":
+        run_tool(os.path.join(BIN, "yonko-displays"))
+    elif action == "wifi":
+        run_tool(os.path.join(BIN, "yonko-wifi"))
+    elif action == "sound":
+        run_tool(os.path.join(BIN, "yonko-mixer"))
+    elif action == "dnd":
+        set_dnd(not dnd())
+    elif action == "editor":
+        options = [(c, lbl) for c, (lbl, prog, _) in EDITORS.items() if have(prog)]
+        if not options:
+            notify("No text editor to choose", "Install gnome-text-editor or neovim.")
+        else:
+            pick = choose("editor", "Which app opens text files (.txt, .md, logs)?", options, editor())
+            if pick and pick != editor():
+                set_editor(pick)
+    elif action == "monitor":
+        options = [(c, lbl) for c, lbl in MONITORS.items() if have(c)]
+        pick = choose("monitor", "System monitor (Waybar CPU / RAM click)", options, system_monitor())
+        if pick and pick != system_monitor():
+            set_system_monitor(pick)
+    elif action == "apps":
+        menu_apps()
+    elif action == "keys":
+        run_tool(os.path.join(BIN, "yonko-keys"))
+    elif action == "user":
+        open_user_lua()
+        return False
+    elif action == "update":
+        start("%s/yonko-term --class yonko-update -- bash -c '%s/yonko-update; echo; "
+              "read -rsn1 -p \"Done. Press any key to close.\"'" % (BIN, BIN))
+        return False
+    elif action == "reload":
+        start("%s/yonko-reload -n" % BIN)
+        return False
+    return True
+
+
+def menu_apps():
+    selected = 0
+    while True:
+        a = apps()
+        rows = []
+        for j in JOBS:
+            value = name_of(a[j]) or "nothing"
+            rows.append(row(JOB_ICON[j], JOB_LABEL[j], value + ("" if a[j] == OURS[j] else "  (yours)")))
+        rows.append("󰁍  Back")
+        idx = rofi(rows, "apps", "Apps · which app does each job", selected,
+                   "Only installed apps are offered. Install another, and it shows up here.")
+        if idx is None or idx >= len(JOBS):
+            return
+        selected = idx
+        job = JOBS[idx]
+        options = installed_apps(job)
+        if job in CLASH_JOBS:
+            options.append(("", "Nothing (I start my own)"))
+        current = a[job]
+        if current and current not in [c for c, _ in options]:
+            options.insert(0, (current, name_of(current) + " (current)"))
+        pick = choose(job, JOB_LABEL[job], options, current)
+        if pick is not None and pick != current:
+            try:
+                note = set_app(job, pick)
+                notify("%s: %s" % (JOB_LABEL[job], name_of(pick) or "nothing"), note)
+            except ValueError as e:
+                notify("Couldn't switch", str(e))
+
+
+def open_user_lua():
+    if not os.path.exists(USER_LUA):
+        notify("No user.lua", "Re-run install.sh (or yonko-update) to create ~/.config/hypr/user.lua.")
+        return
+    ed = editor()
+    if ed == "nvim" and have("nvim"):
+        start("%s/yonko-term --class nvim -- nvim '%s'" % (BIN, USER_LUA))
+    elif have("gnome-text-editor") and ed != "nvim":
+        start("gnome-text-editor '%s'" % USER_LUA)
+    else:
+        start("xdg-open '%s'" % USER_LUA)
+
+
+def main(argv):
+    cmd = argv[0] if argv else "menu"
+    try:
+        if cmd == "menu":
+            if not in_hyprland():
+                sys.exit("yonko-settings: Hyprland isn't running (try: yonko-settings show)")
+            menu()
+        elif cmd == "show":
+            show()
+        elif cmd == "get" and len(argv) == 2:
+            print(get(argv[1]))
+        elif cmd == "set" and len(argv) == 3:
+            set_(argv[1], argv[2])
+        elif cmd in ("-h", "--help", "help"):
+            print(__doc__)
+        else:
+            sys.exit(__doc__)
+    except KeyError as e:
+        sys.exit("yonko-settings: unknown setting %s (see: yonko-settings show)" % e)
+    except ValueError as e:
+        sys.exit("yonko-settings: %s" % e)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

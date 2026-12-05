@@ -363,6 +363,7 @@ load_package_list() {
 # Apps per job: ours, yours, or both
 # ---------------------------------------------------------------------------
 
+# yonko-settings (Apps menu) has the same tables: keep them in sync.
 JOBS=(terminal filemanager launcher screenshot lock notifications bar idle polkit)
 declare -A JOB_LABEL=(
     [terminal]="Terminal"

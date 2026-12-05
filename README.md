@@ -89,6 +89,7 @@ terminal).
 | SUPER + Escape | power menu (lock, log out, restart, shut down) |
 | SUPER + M | exit Hyprland |
 | SUPER + SHIFT + T | switch light / dark theme |
+| SUPER + I | settings: theme, displays, apps, updates... |
 | SUPER + SHIFT + P | displays: layout, resolution, scale, rotation |
 | SUPER + SHIFT + R | reload all configs |
 | Media keys | volume, mic mute, brightness, play / pause / next / previous |
@@ -194,7 +195,9 @@ asks before touching it:
 
 The answers live in `~/.local/state/yonko/apps` (`yonko-app --list` shows
 them), read by Hyprland ([`modules/apps.lua`](hypr/.config/hypr/modules/apps.lua))
-and the scripts. Edit it to switch, then SUPER + SHIFT + R; or re-run
+and the scripts. To switch later: **Settings → Apps** (SUPER + I), which
+offers the installed apps for each job and restarts the bar / notifications /
+idle app for you; or edit the file and press SUPER + SHIFT + R; or re-run
 `./install.sh --reconfigure`. Everything is recorded, so `uninstall.sh`
 reinstalls what was uninstalled and switches back on what was switched off.
 
@@ -338,7 +341,7 @@ poll rarely; no custom scripts run in the background.
 
 **Right:** grouped, with a faint pipe (`|`) between groups:
 media │ brightness, volume, mic │ network, internet │ battery │ clipboard │
-CPU, RAM │ bell, power.
+CPU, RAM │ settings, bell, power.
 
 | Module | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
@@ -353,6 +356,7 @@ CPU, RAM │ bell, power.
 | Battery | laptops only | — | — | — |
 | Clock | `24/11 10:59` | — | — | — (hover: calendar) |
 | Clipboard | `󰅌` | clipboard history | — | — |
+| Settings | `󰒓` | settings menu (see Settings below) | — | — |
 | Notifications | `󰂚`, or `󰂛` in do-not-disturb | do not disturb | — | dismiss all (middle-click: show last) |
 | Power | `󰐥` | power modal (see below) | — | — |
 
@@ -391,7 +395,41 @@ backdrop. It runs only while open.
   path.
 - **Power modal** (SUPER + Escape or the Waybar power icon, `yonko-power menu`):
   see Waybar above.
+- **Settings** (SUPER + I or the Waybar gear, `yonko-settings`): see below.
 - **Displays** (SUPER + SHIFT + P, `yonko-displays`): see below.
+
+### Settings
+
+`yonko-settings` gathers every yonko setting in one menu, each row with its
+current value:
+
+| Row | Does |
+| --- | --- |
+| Theme | light / dark |
+| Displays | opens the display menu (below) |
+| Wi-Fi | opens the Wi-Fi menu (shown with NetworkManager) |
+| Sound | opens the mixer |
+| Notifications | on / do not disturb (Enter toggles) |
+| Text editor | the app that opens text files: GNOME Text Editor or Neovim |
+| System monitor | btop or htop (Waybar CPU / RAM click) |
+| Apps | the app for each job (terminal, file manager, launcher, lock screen, bar...): only installed ones are offered |
+| Keyboard shortcuts | the cheat sheet |
+| Your own settings | opens `user.lua` in your text editor |
+| Update yonko | runs `yonko-update` in a terminal |
+| Reload everything | `yonko-reload` |
+
+Choices open as a short list with the current one ticked; Esc or Back goes
+up a level. Changes apply at once and are saved where `install.sh` saves its
+answers (`~/.local/state/yonko`), never in the repo, so `yonko-update` keeps
+working, and `uninstall.sh` still undoes them.
+
+The same from a terminal:
+
+```sh
+yonko-settings show                     # every setting and its value
+yonko-settings get theme
+yonko-settings set app.terminal foot    # keys: yonko-settings --help
+```
 
 ### Displays
 
@@ -588,6 +626,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `yonko-calc` | calculator menu |
 | `yonko-windows` | window switcher |
 | `yonko-wifi` | Wi-Fi menu |
+| `yonko-settings` | settings menu: every yonko setting in one place (`show`, `get`, `set`) |
 | `yonko-displays` | display menu: layouts, resolution, scale, rotation, position (`status`, `layout`, `reset`) |
 | `yonko-internet` | internet status for Waybar |
 | `yonko-notify` | notification controls (do-not-disturb, dismiss, restore) for mako, dunst or swaync |

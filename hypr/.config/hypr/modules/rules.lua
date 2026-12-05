@@ -74,6 +74,16 @@ hl.window_rule({
     center = true,
 })
 
+-- yonko update, run from the settings menu (yonko-settings).
+hl.window_rule({
+    name  = "float-update",
+    match = { class = "^yonko-update$" },
+
+    float  = true,
+    size   = "900 560",
+    center = true,
+})
+
 -- Drop-down terminal (SUPER+SHIFT+Enter, yonko-dropdown): floating, top-center below the
 -- bar, on the hidden special workspace "dropdown" until toggled in.
 hl.window_rule({

@@ -39,6 +39,7 @@ window#waybar {
 #custom-clipboard,
 #cpu,
 #memory,
+#custom-settings,
 #custom-notifications,
 #custom-power,
 #clock {
@@ -57,6 +58,7 @@ window#waybar {
 #custom-clipboard:hover,
 #cpu:hover,
 #memory:hover,
+#custom-settings:hover,
 #custom-notifications:hover,
 #custom-power:hover {
     color: @text;
