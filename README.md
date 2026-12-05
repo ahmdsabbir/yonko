@@ -725,3 +725,9 @@ Not yet:
 - [x] Package list for Fedora
 - [ ] Package list for Arch
 - [ ] Managing `~/.zshrc` (and installing oh-my-zsh + plugins)
+
+## Contributing
+
+PRs are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: the rules a PR
+has to follow to be merged (one change per PR, ask before touching the
+user's apps, every change undone by `uninstall.sh`, extras opt-in).
