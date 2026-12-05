@@ -11,10 +11,30 @@ back the way it was.
 
 > Work in progress.
 
+| Light | Dark |
+| --- | --- |
+| ![The light theme: tiled terminals with the keybinding list, fastfetch and the config tree, a notification top right](.github/screenshots/overview-light.webp) | ![The dark theme, the same desktop](.github/screenshots/overview-dark.webp) |
+
+More in [Screenshots](#screenshots).
+
 - **Target:** Ubuntu 26.04 or Fedora 45, Hyprland 0.57 (Lua config, `hyprland.lua`)
 - **Light on resources:** no blur on windows, opaque windows, no shadows, short
   animations, plain background color, event-driven bar modules, no
   always-running launcher daemon.
+
+## Screenshots
+
+Every menu is rofi, in the same style, over a blurred backdrop, and follows
+the theme.
+
+| | |
+| --- | --- |
+| ![Settings menu: theme, wallpaper, displays, Wi-Fi, sound, notifications, each with its current value](.github/screenshots/settings-dark.webp) | ![App launcher, searching "term"](.github/screenshots/launcher-light.webp) |
+| **Settings** (SUPER + I): every setting, with its current value | **Launcher** (SUPER + Space) |
+| ![Display menu: extend, mirror, only one screen, and each monitor with its mode and position](.github/screenshots/displays-dark.webp) | ![Power modal: lock, log out, restart, shut down](.github/screenshots/power-light.webp) |
+| **Displays** (SUPER + SHIFT + P): layouts, resolution, scale, position | **Power** (SUPER + Escape) |
+| ![Searchable keybinding cheat sheet](.github/screenshots/keys-dark.webp) | |
+| **Cheat sheet** (SUPER + /): every shortcut, searchable | |
 
 ## Components
 
@@ -330,6 +350,10 @@ sets at login.
 ## Waybar
 
 Text only: no pills or boxes, just spaced-out text and icons on a plain bar.
+
+![Waybar, light theme](.github/screenshots/bar-light.webp)
+![Waybar, dark theme](.github/screenshots/bar-dark.webp)
+
 State shows through color: dim = off or muted, bright = needs a look, red =
 critical. Hovering a clickable module brightens it. Modules react to events or
 poll rarely; no custom scripts run in the background.
