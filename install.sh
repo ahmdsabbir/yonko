@@ -7,7 +7,8 @@
 #   --dry-run       Show the plan, change nothing.
 #   --yes           Don't ask anything: accept the plan. Apps you already have
 #                   are kept (next to ours where both can run, instead of ours
-#                   where they can't).
+#                   where they can't). Your Bluetooth app is kept and bluetui
+#                   is skipped.
 #   --reconfigure   Ask again which apps to use (terminal, notifications, ...).
 #   --distro NAME   ubuntu | arch | fedora | none | auto (detected, else none).
 #                   Skips the distro menu.
@@ -127,7 +128,7 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -442,6 +443,7 @@ declare -A ALT_CMD=(
 declare -A JOB_STOW=( [terminal]=kitty [notifications]=mako [bar]=waybar )
 
 declare -A CHOICE=()   # job -> ours | yours | both
+BT_UNDECIDED=0         # no Bluetooth adapter yet: the question waits for one
 declare -A APP=()      # job -> command (apps file)
 REMOVE_PKGS=()         # your packages to uninstall (with what depends on them)
 SWITCH_OFF=()          # your apps to switch off (paths)
@@ -557,12 +559,15 @@ decide_job() {
     local yours="${names[*]}"; yours="${yours// / and }"
 
     # Side-by-side jobs where you already have ours too: nothing to decide.
-    if ! is_clash "$job" && ours_present "$job"; then
+    # (Bluetooth always asks: bluetui replaces yours, or isn't used.)
+    if [[ "$job" != bluetooth ]] && ! is_clash "$job" && ours_present "$job"; then
         CHOICE[$job]=both
         return
     fi
 
-    if ! can_ask; then
+    if [[ "$job" == bluetooth ]]; then
+        decide_bluetooth "${alts[@]}"
+    elif ! can_ask; then
         # Never touch your apps without asking.
         if is_clash "$job"; then
             CHOICE[$job]=yours; APP[$job]="$(alt_cmd "${alts[0]}")"
@@ -616,13 +621,49 @@ decide_job() {
     fi
 }
 
+# Bluetooth: one yes/no question. Yes: bluetui replaces your Bluetooth app
+# (uninstalled where possible, else its tray applet is switched off). No (the
+# default, and without a terminal): keep yours; bluetui isn't installed.
+decide_bluetooth() {
+    local alts=("$@") names=() p keep=0
+    for p in "${alts[@]}"; do names+=("$(name_of "$p")"); done
+    local yours="${names[*]}"; yours="${yours// / and }"
+    local label="${JOB_LABEL[bluetooth]}"
+
+    CHOICE[bluetooth]=yours; APP[bluetooth]="$(alt_cmd "${alts[0]}")"
+    if ! can_ask; then
+        log "$label: keeping your $yours (re-run in a terminal to switch to bluetui)."
+        return 0
+    fi
+
+    local how="your $yours is uninstalled" skip="bluetui isn't installed"
+    managed || how="your $yours stays installed, unused"
+    ours_present bluetooth && skip="bluetui stays installed, unused"
+    echo "$label: you use $yours."
+    echo "  bluetui is a Bluetooth manager in a terminal window (Waybar icon, Settings)."
+    echo "  Yes: bluetui replaces it ($how). No: keep $yours; $skip."
+    if yes_no "Use bluetui instead of $yours?"; then
+        CHOICE[bluetooth]=ours; APP[bluetooth]="${OURS[bluetooth]}"
+        for p in "${alts[@]}"; do
+            if ! managed || ! plan_removal "$p"; then keep=1; fi
+        done
+        # blueman stays installed: stop its tray applet from starting.
+        if (( keep )) && p="$(command -v blueman-applet 2>/dev/null)"; then
+            SWITCH_OFF+=("$p")
+        fi
+    fi
+    echo
+    return 0
+}
+
 decide_apps() {
     local job pkg
     for job in "${JOBS[@]}"; do
         # No Bluetooth adapter: nothing to decide (or download) yet; asked on
-        # a later run once there is one.
+        # a later run once there is one (so no answer is saved for it now).
         if [[ "$job" == bluetooth ]] && ! has_bt_adapter && ! saved_app bluetooth >/dev/null; then
             CHOICE[$job]=ours; APP[$job]="${OURS[$job]}"
+            BT_UNDECIDED=1
             continue
         fi
         decide_job "$job"
@@ -648,6 +689,9 @@ write_apps_file() {
 # Edit a line to switch apps, then reload (SUPER+SHIFT+R). Empty = nothing.
 "
     for job in "${JOBS[@]}"; do
+        # Not asked yet: no line, so the next run asks (yonko-app and
+        # apps.lua use bluetui meanwhile).
+        [[ "$job" == bluetooth ]] && (( BT_UNDECIDED )) && continue
         content+="$job=${APP[$job]}"$'\n'
     done
     (( DRY_RUN )) && return 0
