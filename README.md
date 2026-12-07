@@ -202,7 +202,7 @@ asks before touching it:
 | Bar | Waybar | HyprPanel, ironbar, nwg-panel, eww, ags, quickshell | no |
 | Idle | hypridle | swayidle | no |
 | Password prompts | hyprpolkitagent | polkit-gnome, polkit-kde, lxpolkit... | no |
-| Bluetooth manager | bluetui | blueman, Overskride | yes |
+| Bluetooth manager | bluetui | blueman, Overskride | no (yes / no question) |
 
 - **Both can run:** *use ours* (yours is uninstalled), *keep yours* (ours isn't
   installed; the shortcuts open yours), or *keep both* (shortcuts open ours).
@@ -220,6 +220,10 @@ asks before touching it:
   it (and its theme colors). Hyprland starts the kept app at login; for one it
   can't start generically (eww), the installer tells you to start it from
   `user.lua`.
+- **Bluetooth manager:** one question, *use bluetui instead of yours?* Yes:
+  bluetui replaces yours (uninstalled; if it can't be, blueman's tray applet
+  is switched off). No (the default, also without a terminal): yours stays and
+  bluetui isn't installed. Asked even if you already have both.
 
 The answers live in `~/.local/state/yonko/apps` (`yonko-app --list` shows
 them), read by Hyprland ([`modules/apps.lua`](hypr/.config/hypr/modules/apps.lua))
@@ -487,8 +491,9 @@ up to date by apt / dnf) and the download removed. A bluetui you installed
 yourself is never touched. That only happens on machines with a Bluetooth adapter; on the first install it
 also turns the Bluetooth service on if it's off (a later run never turns it
 back on if you switch it off). If you already use blueman or Overskride, the
-installer asks as for other apps ([Your own apps](#your-own-apps)), and
-**Settings → Apps → Bluetooth manager** switches later. `uninstall.sh`
+installer asks whether bluetui should replace it ([Your own apps](#your-own-apps));
+no keeps yours and skips bluetui. **Settings → Apps → Bluetooth manager**
+switches later. `uninstall.sh`
 removes bluetui and turns the service back off if it turned it on.
 
 ### Displays
