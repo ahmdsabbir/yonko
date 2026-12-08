@@ -13,6 +13,8 @@
 # bluetui is downloaded, not packaged).
 
 # Lock screen, idle (dim / lock / screens off), password prompts, color picker
+# (hyprsunset, for dimming screens without a backlight, is opt-in:
+# install.sh --dim-screens)
 hyprlock            @lock
 hypridle            @idle
 hyprpolkitagent     @polkit
@@ -28,6 +30,10 @@ nautilus            @filemanager
 rofi                @launcher
 rofimoji
 qalc
+
+# Lets apps (browsers, Electron, Flatpak) follow the light/dark theme, and
+# gives Flatpak apps an open/save dialog
+xdg-desktop-portal-gtk
 
 # Audio controls (wpctl), mixer (Waybar right-click on volume/mic)
 wireplumber

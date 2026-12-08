@@ -4,12 +4,59 @@
 # Usage: yonko-brightness            print Waybar JSON (nothing without a backlight,
 #                                   which hides the pill, e.g. on desktops)
 #        yonko-brightness up|down    change by 5% and refresh the pill
+#        yonko-brightness dim|undim  idle dimming (hypridle): the backlight
+#                                   if there is one, else the screen's gamma
+#                                   (desktops, external monitors) if "dim
+#                                   screens" is on; otherwise nothing
+#        yonko-brightness screens on|off|status|start
+#                                   "dim screens": dim screens without a
+#                                   backlight through hyprsunset, which then
+#                                   runs in the background (~7 MB, idle). Off
+#                                   unless you said yes (install.sh
+#                                   --dim-screens yes, or Settings). start is
+#                                   for autostart: runs it only if on.
 #
 # Needs brightnessctl. Steps are exponential (-e4), so low levels change gently.
 
 set -uo pipefail
 
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+GAMMA_SAVE="$RUN/yonko-gamma"            # gamma before dimming
+PID_FILE="$RUN/yonko-hyprsunset.pid"     # the hyprsunset yonko started
+DIM_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/yonko/dim-screens"   # yes | no
+DIM_GAMMA=40                             # percent, while dimmed
+
 has_backlight() { compgen -G '/sys/class/backlight/*' >/dev/null; }
+
+# "Dim screens" is on only if you said yes.
+dim_on() { [[ "$(cat "$DIM_FILE" 2>/dev/null)" == yes ]]; }
+
+# hyprsunset answers over Hyprland's socket only while it's running.
+has_gamma() { pgrep -x hyprsunset >/dev/null && command -v hyprctl >/dev/null; }
+
+# Restore the gamma saved by dim, if any.
+restore_gamma() {
+    [[ -f "$GAMMA_SAVE" ]] || return 0
+    local g; read -r g < "$GAMMA_SAVE"; rm -f "$GAMMA_SAVE"
+    [[ "$g" =~ ^[0-9]+$ ]] && has_gamma && hyprctl hyprsunset gamma "$g" >/dev/null
+    return 0
+}
+
+# Start hyprsunset if "dim screens" is on (one already running is used as is).
+start_gamma() {
+    dim_on && command -v hyprsunset >/dev/null && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || return 0
+    pgrep -x hyprsunset >/dev/null && return 0
+    setsid -f bash -c 'echo $$ > "$1"; exec hyprsunset >/dev/null 2>&1' _ "$PID_FILE"
+}
+
+# Stop the hyprsunset yonko started; never one you run yourself.
+stop_gamma() {
+    restore_gamma
+    [[ -f "$PID_FILE" ]] || return 0
+    local pid; read -r pid < "$PID_FILE"; rm -f "$PID_FILE"
+    [[ "$pid" =~ ^[0-9]+$ && "$(cat "/proc/$pid/comm" 2>/dev/null)" == hyprsunset ]] && kill "$pid"
+    return 0
+}
 
 case "${1:-}" in
     up|down)
@@ -19,8 +66,46 @@ case "${1:-}" in
         pkill -RTMIN+10 -x waybar 2>/dev/null
         exit 0
         ;;
+    dim)
+        if has_backlight; then
+            brightnessctl -q -s set 10%
+            pkill -RTMIN+10 -x waybar 2>/dev/null
+        elif dim_on && has_gamma; then
+            # Keep the current gamma (in case you lowered it) to restore later.
+            g="$(hyprctl hyprsunset gamma 2>/dev/null)"
+            [[ "$g" =~ ^[0-9]+$ ]] && (( g > DIM_GAMMA )) || exit 0
+            echo "$g" > "$GAMMA_SAVE"
+            hyprctl hyprsunset gamma "$DIM_GAMMA" >/dev/null
+        fi
+        exit 0
+        ;;
+    undim)
+        if has_backlight; then
+            brightnessctl -q -r
+            pkill -RTMIN+10 -x waybar 2>/dev/null
+        else
+            restore_gamma
+        fi
+        exit 0
+        ;;
+    screens)
+        case "${2:-}" in
+            start)  start_gamma ;;
+            status) if ! command -v hyprsunset >/dev/null; then echo not-installed
+                    elif dim_on; then echo on; else echo off; fi ;;
+            on)     command -v hyprsunset >/dev/null || {
+                        echo "yonko-brightness: hyprsunset isn't installed (run: ./install.sh --dim-screens yes)" >&2
+                        exit 1; }
+                    mkdir -p "$(dirname "$DIM_FILE")" && echo yes > "$DIM_FILE"
+                    start_gamma ;;
+            off)    mkdir -p "$(dirname "$DIM_FILE")" && echo no > "$DIM_FILE"
+                    stop_gamma ;;
+            *)      echo "Usage: yonko-brightness screens on|off|status|start" >&2; exit 2 ;;
+        esac
+        exit 0
+        ;;
     "") ;;
-    *) echo "Usage: yonko-brightness [up|down]" >&2; exit 2 ;;
+    *) echo "Usage: yonko-brightness [up|down|dim|undim|screens ...]" >&2; exit 2 ;;
 esac
 
 has_backlight || exit 0

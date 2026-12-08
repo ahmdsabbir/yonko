@@ -467,7 +467,8 @@ finish_log() {
         # Fully reverted: nothing left to track (incl. remembered choices).
         rm "$STATE_LOG"
         rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps" "$STATE_DIR/login" "$STATE_DIR/displays.json" \
-            "$STATE_DIR/wallpaper" "$STATE_DIR/wallpaper-current" "$STATE_DIR/hyprpaper.conf"
+            "$STATE_DIR/wallpaper" "$STATE_DIR/wallpaper-current" "$STATE_DIR/hyprpaper.conf" \
+            "$STATE_DIR/dim-screens"
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still finish the job.
@@ -506,6 +507,23 @@ stop_wallpaper() {
     return 0
 }
 
+# Dim screens: stop the hyprsunset yonko started (only that one: its pid is
+# in yonko's file), with the screens' gamma back to normal first.
+stop_dim() {
+    (( DRY_RUN )) && return 0
+    local run="${XDG_RUNTIME_DIR:-/tmp}" g pid
+    if [[ -f "$run/yonko-gamma" ]]; then
+        read -r g < "$run/yonko-gamma"; rm -f "$run/yonko-gamma"
+        [[ "$g" =~ ^[0-9]+$ ]] && hyprctl hyprsunset gamma "$g" >/dev/null 2>&1
+    fi
+    [[ -f "$run/yonko-hyprsunset.pid" ]] || return 0
+    read -r pid < "$run/yonko-hyprsunset.pid"; rm -f "$run/yonko-hyprsunset.pid"
+    if [[ "$pid" =~ ^[0-9]+$ && "$(cat "/proc/$pid/comm" 2>/dev/null)" == hyprsunset ]]; then
+        kill "$pid" && log "Stopped screen dimming (hyprsunset)."
+    fi
+    return 0
+}
+
 # Display settings kept in the display menu (yonko-displays): a generated
 # file next to the Hyprland config, outside the repo.
 clean_displays() {
@@ -522,6 +540,7 @@ if [[ ! -f "$STATE_LOG" ]]; then
     clean_theme
     clean_displays
     stop_wallpaper
+    stop_dim
     unlink_all
     restore_latest_backups
     reload_hyprland
@@ -532,6 +551,7 @@ fi
 clean_theme
 clean_displays
 stop_wallpaper
+stop_dim
 unlink_all
 restore_backups
 restore_defaults

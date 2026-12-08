@@ -45,6 +45,10 @@ hl.on("hyprland.start", function ()
     -- Idle: dim, lock, screens off (hypridle.conf).
     start_once("idle")
 
+    -- "Dim screens" (opt-in): hyprsunset, to dim screens without a backlight
+    -- when idle. Starts only if you said yes; neutral (hyprsunset.conf).
+    hl.exec_cmd("$HOME/.local/bin/yonko-brightness screens start")
+
     -- Record clipboard history for SUPER+SHIFT+V (needs wl-clipboard + cliphist).
     -- exec: the watcher replaces the shell instead of keeping it around.
     hl.exec_cmd("command -v cliphist >/dev/null && exec wl-paste --type text  --watch cliphist store")

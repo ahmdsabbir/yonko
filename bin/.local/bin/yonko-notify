@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Notification controls, shared by the Waybar bell and keybinds. Works with
-# the notification app chosen at install (yonko-app notifications): mako,
-# or your own dunst or swaync.
+# Notification controls, shared by the Waybar gear, Settings and keybinds.
+# Works with the notification app chosen at install (yonko-app
+# notifications): mako, or your own dunst or swaync.
 #
-# Usage: yonko-notify dnd          toggle do-not-disturb      (SUPER+ALT+N, bell click)
+# Usage: yonko-notify dnd          toggle do-not-disturb      (SUPER+ALT+N, gear right-click)
 #        yonko-notify dismiss      dismiss the newest          (SUPER+N)
-#        yonko-notify dismiss-all  dismiss all                 (SUPER+SHIFT+N, bell right-click)
-#        yonko-notify restore      bring back the last one     (SUPER+CTRL+N, bell middle-click;
-#                                 swaync: opens its panel)
-#        yonko-notify status       Waybar JSON for the bell (nothing = bell hidden)
+#        yonko-notify dismiss-all  dismiss all                 (SUPER+SHIFT+N)
+#        yonko-notify restore      bring back the last one     (SUPER+CTRL+N; swaync: opens its panel)
+#        yonko-notify status       JSON with the DND state (nothing = no notification app)
+#        yonko-notify gear         Waybar JSON for the settings gear: solid, or outline
+#                                  in do-not-disturb (always prints)
 
 set -uo pipefail
 
@@ -22,8 +23,24 @@ esac
 
 refresh_bar() { pkill -RTMIN+9 -x waybar 2>/dev/null || true; }
 
+# The settings gear: solid 󰒓, outline 󰢻 in do-not-disturb. Same color either
+# way (style.css), the shape tells. Without a notification app: solid, no DND line.
+gear() {  # on | dnd | none
+    local state="Settings · notifications on" right="right-click: do not disturb" icon="󰒓" class="normal"
+    case "$1" in
+        dnd)  state="Settings · do not disturb (critical ones still show)"
+              right="right-click: notifications on"; icon="󰢻"; class="dnd" ;;
+        none) state="Settings"; right="" ;;
+    esac
+    printf '{"text": "%s", "class": "%s", "tooltip": "%s\\nclick: menu · %smiddle-click: power"}\n' \
+        "$icon" "$class" "$state" "${right:+$right · }"
+}
+
 if [[ -z "$ctl" ]] || ! command -v "$ctl" >/dev/null; then
-    [[ "${1:-}" == status ]] && exit 0   # no bell
+    case "${1:-}" in
+        status) exit 0 ;;              # no notification app
+        gear)   gear none; exit 0 ;;   # the gear always shows
+    esac
     echo "yonko-notify: no controls for notification app '$daemon' (mako, dunst and swaync are supported)" >&2
     exit 1
 fi
@@ -72,6 +89,8 @@ case "${1:-}" in
             printf '{"text": "󰂚", "class": "normal", "tooltip": "Notifications\\nclick: do not disturb · right-click: dismiss all · %s"}\n' "$last"
         fi
         ;;
-    -h|--help|"") sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    gear)
+        if dnd_on; then gear dnd; else gear on; fi ;;
+    -h|--help|"") sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) echo "Unknown action: $1 (see --help)" >&2; exit 2 ;;
 esac

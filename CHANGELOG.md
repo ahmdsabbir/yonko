@@ -6,7 +6,10 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
-## Unreleased
+## 0.1.0 (2026-12-08)
+
+Monochrome themes, a single gear on the bar, vim keys. Changes how things
+work: keybindings (see below), the bar's right end and the dark theme.
 
 - **Themes:** dark is now strictly monochrome (neutral greys); the old
   blue-grey look is a new **nord** theme. Light and dark use greys for
@@ -22,8 +25,8 @@ without changing what you have. The version is in [`VERSION`](VERSION);
   icons (they're in color). Cursor is Adwaita on every distro.
 - **Fixes:** the launcher's backdrop is darkened as intended; suspend
   waits until the screen is locked; the Nerd Font download is checked
-  against its sha256; uninstall only acts with sudo on the exact entries
-  install.sh records; a missing password-prompt app is reported; Ubuntu's
+  against its sha256; uninstall checks the login-screen, service and
+  backup entries in its change log before acting on them with sudo; a missing password-prompt app is reported; Ubuntu's
   package list has what the scripts need (NetworkManager, python3,
   xdg-utils, fonts...).
 - **Lighter:** the internet module no longer sends its own connectivity
@@ -31,6 +34,22 @@ without changing what you have. The version is in [`VERSION`](VERSION);
   now); brightness updates on change instead of every 10 s; clipboard
   watchers use 2 fewer processes; no border color animation.
 - **Package lists** moved to `distros/<id>.txt`.
+- **Dim screens (opt-in):** screens without a backlight (desktops,
+  external monitors) can dim when idle, through hyprsunset's gamma (kept
+  neutral, no tint). It runs in the background, so it's off unless you say
+  yes: `install.sh --dim-screens yes` or Settings, Dim screens.
+- **Waybar: one gear instead of bell, gear and power.** The gear is an
+  outline in do not disturb (same color, the shape tells). Click: Settings;
+  right-click: do not disturb; middle-click: power modal. Settings starts
+  with Power (uptime; opens lock, log out, restart, shut down, which ask
+  first), then Notifications (do not disturb, dismiss all, show the last
+  one).
+- **Vim keys instead of arrows:** SUPER + H / J / K / L moves focus
+  (with SHIFT: swaps windows), CTRL + ALT + H / L switches workspace (with
+  SHIFT: carries the window). Lock moved to SUPER + ALT + L, toggle split
+  to SUPER + T.
+- **xdg-desktop-portal-gtk** is installed explicitly, so browsers, Electron
+  and Flatpak apps follow the light/dark theme and get file dialogs.
 
 ## 0.0.1 (2026-12-05)
 

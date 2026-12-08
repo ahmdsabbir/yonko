@@ -10,7 +10,7 @@
 
     "modules-left": ["hyprland/workspaces", "tray"],
     "modules-center": ["clock"],
-    "modules-right": ["privacy", "mpris", "group/audio", "group/net", "battery", "custom/clipboard", "group/resources", "group/session"],
+    "modules-right": ["privacy", "mpris", "group/audio", "group/net", "battery", "custom/clipboard", "group/resources", "custom/settings"],
 
     // Workspaces as dots (see style.css): filled = has windows, hollow = empty;
     // the active one is bigger and bright.
@@ -57,10 +57,6 @@
     "group/net": {
         "orientation": "inherit",
         "modules": ["network", "bluetooth", "custom/internet"]
-    },
-    "group/session": {
-        "orientation": "inherit",
-        "modules": ["custom/notifications", "custom/settings", "custom/power"]
     },
 
     // CPU + RAM side by side as one group (#resources in style.css).
@@ -225,34 +221,20 @@
         "on-click": "$HOME/.local/bin/yonko-clipboard"
     },
 
-    // Settings: click opens the settings menu (yonko-settings): theme,
-    // displays, Wi-Fi, sound, notifications, apps, editor, updates.
+    // Settings gear, last on the right. It also carries notifications and
+    // power: the shape shows do-not-disturb (solid 󰒓 = notifications on,
+    // outline 󰢻 = do not disturb; same color). click: settings menu
+    // (yonko-settings) · right-click: do not disturb · middle-click: power
+    // modal. Text from yonko-notify gear, refreshed on demand (signal 9,
+    // sent by yonko-notify dnd) and after clicks; no polling.
     "custom/settings": {
-        "format": "󰒓",
-        "tooltip": true,
-        "tooltip-format": "Settings · click: theme, displays, apps, updates... (SUPER+I)",
-        "on-click": "$HOME/.local/bin/yonko-settings"
-    },
-
-    // Notifications (mako): bell, or a crossed bell in do-not-disturb.
-    // click: toggle DND · right-click: dismiss all · middle-click: show last.
-    // Refreshed on demand (signal 9) by yonko-notify; no polling.
-    "custom/notifications": {
-        "exec": "$HOME/.local/bin/yonko-notify status",
+        "exec": "$HOME/.local/bin/yonko-notify gear",
         "return-type": "json",
         "interval": "once",
         "signal": 9,
-        "on-click": "$HOME/.local/bin/yonko-notify dnd",
-        "on-click-right": "$HOME/.local/bin/yonko-notify dismiss-all",
-        "on-click-middle": "$HOME/.local/bin/yonko-notify restore",
+        "on-click": "$HOME/.local/bin/yonko-settings",
+        "on-click-right": "$HOME/.local/bin/yonko-notify dnd",
+        "on-click-middle": "$HOME/.local/bin/yonko-power menu",
         "exec-on-event": true
-    },
-
-    // Power: click opens the power modal (yonko-power menu, rofi/power.rasi).
-    "custom/power": {
-        "format": "󰐥",
-        "tooltip": true,
-        "tooltip-format": "Power · click: lock, log out, restart, shut down (SUPER+Escape)",
-        "on-click": "$HOME/.local/bin/yonko-power menu"
     }
 }

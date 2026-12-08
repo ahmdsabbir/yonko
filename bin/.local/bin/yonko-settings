@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""yonko settings (SUPER+I, Waybar gear): every yonko setting in one menu.
+"""yonko settings (SUPER+I, Waybar gear): every yonko setting in one menu,
+plus power (lock, log out, restart, shut down) and notifications (do not
+disturb, dismiss).
 
 Usage: yonko-settings                 the menu
        yonko-settings show            every setting and its value
@@ -10,6 +12,8 @@ Keys:  version           yonko's version (shown only)
        theme             light | dark | nord (yonko-theme list)
        wallpaper         off | on | next | prev | an image file
                          (off = the plain theme color; needs hyprpaper)
+       dim-screens       on | off: dim screens without a backlight when
+                         idle (hyprsunset, runs in the background)
        notifications     on | dnd (do not disturb)
        editor            gnome | nvim (opens text files)
        system-monitor    btop | htop (Waybar CPU / RAM click)
@@ -175,11 +179,32 @@ def theme():
     return sh(os.path.join(BIN, "yonko-theme")) or read_state("theme")
 
 
-def dnd():
+def notify_state():
+    """on | dnd | None (no notification app yonko-notify can drive)."""
+    out = sh(os.path.join(BIN, "yonko-notify"), "status")
+    if not out:
+        return None
     try:
-        return json.loads(sh(os.path.join(BIN, "yonko-notify"), "status") or "{}").get("class") == "dnd"
+        return "dnd" if json.loads(out).get("class") == "dnd" else "on"
     except json.JSONDecodeError:
-        return False
+        return None
+
+
+def dnd():
+    return notify_state() == "dnd"
+
+
+def uptime():
+    """'3h 12m', '2d 4h', '5m' (from /proc/uptime), or "" if unknown."""
+    try:
+        with open("/proc/uptime") as f:
+            secs = int(float(f.read().split()[0]))
+    except (OSError, ValueError, IndexError):
+        return ""
+    d, h, m = secs // 86400, secs % 86400 // 3600, secs % 3600 // 60
+    if d:
+        return "%dd %dh" % (d, h)
+    return "%dh %dm" % (h, m) if h else "%dm" % m
 
 
 WALLPAPER = os.path.join(BIN, "yonko-wallpaper")
@@ -213,6 +238,28 @@ def set_wallpaper(value):
         raise ValueError("choose: off | on | next | prev | an image file")
     if r.returncode != 0 and r.stderr.strip():
         raise ValueError(r.stderr.strip().removeprefix("yonko-wallpaper: "))
+
+
+BRIGHTNESS = os.path.join(BIN, "yonko-brightness")
+
+
+def dim_status():
+    """on | off | not-installed"""
+    return sh(BRIGHTNESS, "screens", "status") or "not-installed"
+
+
+def dim_screens():
+    """Value for the menu."""
+    status = dim_status()
+    return {"on": "on", "off": "off"}.get(status, "off (hyprsunset not installed)")
+
+
+def set_dim_screens(value):
+    if value not in ("on", "off"):
+        raise ValueError("choose: on | off")
+    r = subprocess.run([BRIGHTNESS, "screens", value], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise ValueError(r.stderr.strip().removeprefix("yonko-brightness: ") or "couldn't change it")
 
 
 def apps():
@@ -503,6 +550,8 @@ def get(key):
         if wallpaper_status() != "on":
             return "off"
         return sh(WALLPAPER, "current") or "on"
+    if key == "dim-screens":
+        return "on" if dim_status() == "on" else "off"
     if key == "notifications":
         return "dnd" if dnd() else "on"
     if key == "editor":
@@ -525,6 +574,8 @@ def set_(key, value):
         set_theme(value)
     elif key == "wallpaper":
         set_wallpaper(value)
+    elif key == "dim-screens":
+        set_dim_screens(value)
     elif key == "notifications":
         if value not in ("on", "dnd", "off"):
             raise ValueError("choose: on | dnd")
@@ -544,7 +595,7 @@ def set_(key, value):
 
 
 def show():
-    keys = ["version", "theme", "wallpaper", "displays", "notifications", "editor", "system-monitor", "login", "bluetooth"] + ["app." + j for j in JOBS]
+    keys = ["version", "theme", "wallpaper", "dim-screens", "displays", "notifications", "editor", "system-monitor", "login", "bluetooth"] + ["app." + j for j in JOBS]
     for k in keys:
         print("%-18s %s" % (k, get(k) or '""'))
 
@@ -555,10 +606,13 @@ def show():
 WIDTH = 22   # label column (rofi's font is monospace)
 
 
-def row(icon, label, value=""):
+def row(icon, label, value="", faint=True):
+    """A menu row: icon, label, then the value in its column. faint=False
+    draws the value at full ink (newer rows: their hints must stay readable)."""
     text = "%s  %s" % (icon, esc(label))
     if value:
-        text = "%s  %-*s<span alpha='55%%'>%s</span>" % (icon, WIDTH, esc(label), esc(value))
+        shown = "<span alpha='55%%'>%s</span>" % esc(value) if faint else esc(value)
+        text = "%s  %-*s%s" % (icon, WIDTH, esc(label), shown)
     return text
 
 
@@ -598,13 +652,19 @@ def menu():
     selected = 0
     while True:
         a = apps()
-        dnd_on = dnd()
+        notif = notify_state()
         mons = displays()
         items = []   # (row, action)
 
+        up = uptime()
+        items.append((row("󰐥", "Power", "up %s" % up if up else "", faint=False), "power"))
+        if notif is not None:
+            items.append((row("󰂛" if notif == "dnd" else "󰂚", "Notifications",
+                              "do not disturb" if notif == "dnd" else "on", faint=False), "notifications"))
         items.append((row("󰔎", "Theme", theme().capitalize()), "theme"))
         items.append((row("󰸉", "Wallpaper", wallpaper()), "wallpaper"))
         items.append((row("󰍹", "Displays", displays_summary(mons)), "displays"))
+        items.append((row("󰃞", "Dim screens", dim_screens()), "dim"))
         w = wifi()
         if w is not None:
             items.append((row("󰖩", "Wi-Fi", w), "wifi"))
@@ -614,8 +674,6 @@ def menu():
         s = sound()
         if s is not None:
             items.append((row("󰕾", "Sound", s), "sound"))
-        items.append((row("󰂛" if dnd_on else "󰂚", "Notifications",
-                          "Do not disturb" if dnd_on else "On"), "dnd"))
         ed = editor()
         items.append((row("󰈙", "Text editor", EDITORS[ed][0] if ed in EDITORS else app_name(ed)), "editor"))
         items.append((row("󰍛", "System monitor", system_monitor()), "monitor"))
@@ -636,10 +694,10 @@ def menu():
         mesg = "yonko %s%s" % (version or "", (" · Hyprland " + hypr) if hypr else "")
 
         idx = rofi([r for r, _ in items], "settings", "Settings · type to search", selected, esc(mesg))
-        if idx is None:
+        if idx is None or idx >= len(items):
             return
-        selected = idx
         action = items[idx][1]
+        selected = idx
         try:
             if not act(action):
                 return
@@ -656,6 +714,8 @@ def act(action):
             set_theme(pick)
     elif action == "wallpaper":
         menu_wallpaper()
+    elif action == "dim":
+        menu_dim()
     elif action == "displays":
         run_tool(os.path.join(BIN, "yonko-displays"))
     elif action == "wifi":
@@ -664,8 +724,10 @@ def act(action):
         run_tool(os.path.join(BIN, "yonko-bluetooth"))
     elif action == "sound":
         run_tool(os.path.join(BIN, "yonko-mixer"))
-    elif action == "dnd":
-        set_dnd(not dnd())
+    elif action == "notifications":
+        return menu_notifications()
+    elif action == "power":
+        return menu_power()
     elif action == "editor":
         options = [(c, lbl) for c, (lbl, prog, _) in EDITORS.items() if have(prog)]
         if not options:
@@ -739,6 +801,70 @@ def menu_wallpaper():
                 set_wallpaper(pick)
             continue
         set_wallpaper(act)
+
+
+def menu_power():
+    """Lock, log out, restart, shut down: the power modal's actions and
+    order (SUPER+Escape). True = show the main menu again."""
+    options = [("lock", "󰌾", "Lock", "SUPER+ALT+L"),
+               ("logout", "󰍃", "Log out", "asks first"),
+               ("reboot", "󰜉", "Restart", "asks first"),
+               ("shutdown", "󰐥", "Shut down", "asks first")]
+    rows = [row(icon, label, hint, faint=False) for _, icon, label, hint in options] + ["󰁍  Back"]
+    up = uptime()
+    idx = rofi(rows, "power", "Power%s" % (" · up %s" % up if up else ""), 0)
+    if idx is None or idx >= len(options):
+        return True
+    # Without --yes: yonko-power asks first (lock doesn't ask). Started by
+    # Hyprland, after this menu has closed.
+    start("%s/yonko-power %s" % (BIN, options[idx][0]))
+    return False
+
+
+def menu_notifications():
+    """True = show the main menu again."""
+    swaync = name_of(apps().get("notifications")) == "swaync"
+    while True:
+        state = notify_state()
+        if state is None:
+            return True
+        on = state == "dnd"
+        rows = ["󰂛  Turn %s do not disturb" % ("off" if on else "on"),
+                "󰎟  Dismiss all",
+                "󰂚  Open the notification panel" if swaync else "󰂚  Show the last one",
+                "󰁍  Back"]
+        acts = ["dnd", "dismiss-all", "restore", "back"]
+        idx = rofi(rows, "notifications", "Notifications · %s" % ("do not disturb" if on else "on"), 0,
+                   "Critical notifications still show in do not disturb.")
+        if idx is None or idx >= len(acts) or acts[idx] == "back":
+            return True
+        quiet(os.path.join(BIN, "yonko-notify"), acts[idx])
+        if acts[idx] == "restore":
+            return False   # close the menus, so it can be seen
+        if acts[idx] == "dnd":
+            return True    # back to the menu, which shows the new state
+
+
+def menu_dim():
+    status = dim_status()
+    mesg = ("Dims screens without a backlight (desktops, external monitors) when you're away, "
+            "with hyprsunset, which runs in the background (~7 MB, idle; no color tint). "
+            "Laptop backlights dim either way.")
+    if status == "not-installed":
+        rows, acts = ["󰏗  Install hyprsunset and turn on (opens a terminal)"], ["install"]
+    elif status == "on":
+        rows, acts = ["󰃞  Turn off: hyprsunset stops"], ["off"]
+    else:
+        rows, acts = ["󰃞  Turn on: hyprsunset runs in the background"], ["on"]
+    rows.append("󰁍  Back"); acts.append("back")
+    idx = rofi(rows, "dim", "Dim screens · %s" % dim_screens(), 0, esc(mesg))
+    if idx is None or acts[idx] == "back":
+        return
+    if acts[idx] == "install":
+        start("%s/yonko-term --class yonko-update -- bash -c '%s/install.sh --dim-screens yes; echo; "
+              "read -rsn1 -p \"Done. Press any key to close.\"'" % (BIN, REPO))
+        return
+    set_dim_screens(acts[idx])
 
 
 def menu_apps():

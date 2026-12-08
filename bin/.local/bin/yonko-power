@@ -2,8 +2,9 @@
 # Power: lock, log out, restart, shut down.
 #
 # Usage: yonko-power menu                       the power modal (SUPER+Escape,
-#                                              Waybar power icon)
+#                                              Waybar gear middle-click)
 #        yonko-power lock|logout|reboot|shutdown [--yes]
+#                                              (also Settings, Power)
 #
 #   --yes   skip the confirmation
 #

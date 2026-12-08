@@ -18,6 +18,11 @@
 #   --wallpaper yes|no  Wallpapers with hyprpaper (SUPER+W: next image from
 #                   ~/Pictures/Wallpapers), or the plain theme color (no, the
 #                   default). Asked on the first install, then remembered.
+#   --dim-screens yes|no  Dim screens without a backlight (desktops, external
+#                   monitors) when idle, through hyprsunset, which then runs in
+#                   the background (~7 MB, idle). No is the default; laptop
+#                   backlights dim either way. Asked on the first install, then
+#                   remembered.
 #   --no-packages   Same as --distro none: install nothing, only link dotfiles.
 #   --no-login-screen  Don't set up yonko's login screen (greetd + tuigreet)
 #                   on a machine without one. Remembered.
@@ -63,6 +68,8 @@ MONITOR_FILE="$STATE_DIR/monitor" # the remembered --monitor answer (read by yon
 WALLPAPER_CHOICE=""
 WALLPAPER_FILE="$STATE_DIR/wallpaper"   # the remembered --wallpaper answer (read by yonko-wallpaper)
 WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
+DIM_CHOICE=""
+DIM_FILE="$STATE_DIR/dim-screens"       # the remembered --dim-screens answer (read by yonko-brightness)
 LOGIN_CHOICE=""
 LOGIN_FILE="$STATE_DIR/login"     # "none" after --no-login-screen
 EXTRA_PACKAGES=()                 # installed along with distros/<distro>.txt
@@ -129,7 +136,7 @@ record() {
     printf '%s\n' "$*" >> "$STATE_LOG"
 }
 
-usage() { sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -144,6 +151,8 @@ while (( $# )); do
         --monitor=*)   MONITOR_CHOICE="${1#*=}" ;;
         --wallpaper)   [[ $# -ge 2 ]] || die "--wallpaper needs a value"; WALLPAPER_CHOICE="$2"; shift ;;
         --wallpaper=*) WALLPAPER_CHOICE="${1#*=}" ;;
+        --dim-screens)   [[ $# -ge 2 ]] || die "--dim-screens needs a value"; DIM_CHOICE="$2"; shift ;;
+        --dim-screens=*) DIM_CHOICE="${1#*=}" ;;
         --no-packages) DISTRO="none" ;;
         --no-login-screen) LOGIN_CHOICE=none ;;
         -h|--help)     usage; exit 0 ;;
@@ -931,6 +940,50 @@ choose_wallpaper() {
     return 0
 }
 
+# ---------------------------------------------------------------------------
+# Dim screens (optional: hyprsunset, for screens without a backlight)
+# ---------------------------------------------------------------------------
+
+choose_dim() {
+    local saved=""
+    [[ -r "$DIM_FILE" ]] && saved="$(<"$DIM_FILE")"
+
+    if [[ -z "$DIM_CHOICE" && -n "$saved" ]]; then
+        DIM_CHOICE="$saved"
+    elif [[ -z "$DIM_CHOICE" ]] && ! can_ask; then
+        return 0   # no one to ask: off (nothing extra runs); asked next time
+    elif [[ -z "$DIM_CHOICE" ]]; then
+        pick 1 "Dim screens without a backlight (desktops, external monitors) when you're away?" \
+            "No: only laptop backlights dim (nothing extra runs)" \
+            "Yes: with hyprsunset, which runs in the background (~7 MB, idle; no color tint)"
+        case "$PICK" in 1) DIM_CHOICE=no ;; 2) DIM_CHOICE=yes ;; esac
+    fi
+
+    case "$DIM_CHOICE" in
+        yes|no) ;;
+        *) die "Unknown --dim-screens value: $DIM_CHOICE (choose: yes no)" ;;
+    esac
+    if [[ "$DIM_CHOICE" != "$saved" ]] && (( !DRY_RUN )); then
+        mkdir -p "$STATE_DIR"
+        printf '%s\n' "$DIM_CHOICE" > "$DIM_FILE"
+    fi
+    [[ "$DIM_CHOICE" == yes ]] && EXTRA_PACKAGES+=(hyprsunset)   # same name on Ubuntu and Fedora
+    return 0
+}
+
+# Start (or stop) yonko's hyprsunset now, if Hyprland is running.
+setup_dim() {
+    [[ -n "$DIM_CHOICE" ]] && (( !DRY_RUN )) || return 0
+    local brightness="$REPO/bin/.local/bin/yonko-brightness"
+    if [[ "$DIM_CHOICE" == no ]]; then
+        "$brightness" screens off
+    elif ! command -v hyprsunset >/dev/null; then
+        warn "hyprsunset isn't installed, so screens without a backlight won't dim (install it, then: yonko-brightness screens on)."
+    else
+        "$brightness" screens start
+    fi
+}
+
 # Create the folder SUPER+W cycles through (recorded), and show the wallpaper
 # now if Hyprland is running; or stop hyprpaper if wallpapers were turned off.
 setup_wallpaper() {
@@ -1691,6 +1744,7 @@ load_package_list
 choose_editor
 choose_monitor
 choose_wallpaper
+choose_dim
 decide_login
 decide_apps
 plan_bluetooth
@@ -1712,6 +1766,7 @@ generate_theme
 set_default_editor
 start_apps
 setup_wallpaper
+setup_dim
 reload_hyprland
 suggest_user_lua
 suggest_prompt

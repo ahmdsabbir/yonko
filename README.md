@@ -49,13 +49,14 @@ whether to use ours, keep yours, or both ([Your own apps](#your-own-apps)).
 | Terminal        | kitty *                                |
 | Notifications   | mako *                                 |
 | Login screen    | greetd + tuigreet (only if you have none) |
-| Lock / idle     | hyprlock * / hypridle *                |
+| Lock / idle     | hyprlock * / hypridle *; hyprsunset if you opt in (dims screens without a backlight) |
 | Screenshots     | grim + slurp, swappy * (annotate), hyprpicker, tesseract (OCR) |
 | Clipboard       | cliphist + wl-clipboard                |
 | Shell prompt    | zsh + oh-my-zsh, custom `yonko-zsh` theme |
 | File manager    | Nautilus *                             |
 | Password prompts | hyprpolkitagent *                     |
 | Bluetooth       | bluetui * (only with a Bluetooth adapter) |
+| App theme / file dialogs | xdg-desktop-portal-gtk (apps follow light / dark) |
 | Themes          | `yonko-theme` (light / dark / nord)     |
 
 ## Keybindings
@@ -81,16 +82,16 @@ terminal).
 | SUPER + C | close window |
 | SUPER + V | toggle floating |
 | SUPER + P | pseudo-tile |
-| SUPER + J | toggle split direction |
-| SUPER + arrows | move focus |
-| SUPER + SHIFT + arrows | swap the window with its neighbour (also across monitors) |
+| SUPER + T | toggle split direction |
+| SUPER + H / J / K / L | move focus left / down / up / right (vim keys) |
+| SUPER + SHIFT + H / J / K / L | swap the window with its neighbour (also across monitors) |
 | SUPER + Tab | window switcher (all workspaces) |
 | SUPER + drag left / right mouse | move (drop on another window to swap) / resize window |
 | **Workspaces** | |
 | SUPER + 1…0 | go to workspace |
 | SUPER + SHIFT + 1…0 | move window to workspace |
-| CTRL + ALT + ← / → | previous / next workspace on this monitor (wraps) |
-| CTRL + ALT + SHIFT + ← / → | carry the focused window to the previous / next workspace |
+| CTRL + ALT + H / L | previous / next workspace on this monitor (wraps) |
+| CTRL + ALT + SHIFT + H / L | carry the focused window to the previous / next workspace |
 | SUPER + scroll | next / previous workspace |
 | SUPER + S | show / hide the scratchpad |
 | SUPER + ALT + S | move window to the scratchpad |
@@ -106,7 +107,7 @@ terminal).
 | SUPER + CTRL + N | bring back the last one |
 | SUPER + ALT + N | do not disturb |
 | **System** | |
-| SUPER + L | lock screen |
+| SUPER + ALT + L | lock screen |
 | SUPER + Escape | power menu (lock, log out, restart, shut down) |
 | SUPER + M | exit Hyprland |
 | SUPER + SHIFT + T | switch light / dark theme (dark = dark or nord, the last used) |
@@ -176,6 +177,7 @@ yours doesn't ask), and records every change in
 | `--editor NAME` | `gnome`, `nvim` or `keep`: text editor; skips the question (and changes the remembered answer) |
 | `--monitor NAME` | `btop` or `htop`: system monitor; skips the question (and changes the remembered answer) |
 | `--wallpaper yes\|no` | wallpapers with hyprpaper, or the plain theme color (`no`); skips the question (and changes the remembered answer) |
+| `--dim-screens yes\|no` | dim screens without a backlight (desktops, external monitors) when idle, with hyprsunset running in the background (~7 MB, idle), or not (`no`, the default); skips the question (and changes the remembered answer) |
 | `--no-packages` | same as `--distro none`: install nothing, only link dotfiles |
 | `--no-login-screen` | don't set up the login screen on a machine without one (remembered) |
 | `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
@@ -378,7 +380,7 @@ poll rarely; no custom scripts run in the background.
 
 **Right:** grouped, with a faint pipe (`|`) between groups:
 media │ brightness, volume, mic │ network, internet │ battery │ clipboard │
-CPU, RAM │ bell, settings, power.
+CPU, RAM │ settings gear (which also holds notifications and power).
 
 | Module | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
@@ -390,20 +392,18 @@ CPU, RAM │ bell, settings, power.
 | Brightness | `60% 󰃟` (laptops only) | — | ±5% | — |
 | Network | Wi-Fi name + signal, or 󰈀 on Ethernet | Wi-Fi menu | — | network settings (nmtui) |
 | Bluetooth | `󰂯` on, `󰂲` off, `󰂱` connected (with the device's battery, e.g. `80% 󰂱`); hidden without Bluetooth (hover: connected devices) | Bluetooth manager | — | — |
-| Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 30 s) | re-check; opens the login page on captive portals | — | — |
+| Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 5 min) | re-check; opens the login page on captive portals | — | — |
 | Battery | laptops only: `76% 󰁿`, a bolt while charging, a plug on AC; bright and bold at 25%, underlined at 10%, with a notification at each (hover: time left, power draw, health) | — | — | — |
 | Clock | `24/11 10:59` | — | — | — (hover: calendar) |
 | Clipboard | `󰅌` | clipboard history | — | — |
-| Notifications | `󰂚`, or `󰂛` in do-not-disturb | do not disturb | — | dismiss all (middle-click: show last) |
-| Settings | `󰒓` | settings menu (see Settings below) | — | — |
-| Power | `󰐥` | power modal (see below) | — | — |
+| Settings | `󰒓`, or the outline `󰢻` in do not disturb (same color: the shape tells) | settings menu (see Settings below) | — | do not disturb on / off (middle-click: power modal) |
 
 The Wi-Fi menu (`yonko-wifi`) lists nearby networks, strongest first: pick one
 to connect (a password is asked only for new secured networks), or disconnect,
 rescan, or turn Wi-Fi on/off. The mixer, nmtui and the system monitor open in the terminal (kitty, or yours) as
 centered floating windows.
 
-**Power modal** (power icon, or SUPER + Escape): four big buttons over the
+**Power modal** (middle-click the gear, or SUPER + Escape): four big buttons over the
 blurred backdrop, with your user name and uptime on top. Click, use the arrows +
 Enter, or press a letter: **L** lock, **E** log out, **R** restart, **S** shut
 down. Log out / restart / shut down then ask in the same style, with Cancel
@@ -431,7 +431,7 @@ a lightly blurred and darkened backdrop. It runs only while open.
   under `~` (skips hidden files, gitignored output and `node_modules`).
   Enter opens it, Alt + Enter shows it in its folder, Shift + Enter copies the
   path.
-- **Power modal** (SUPER + Escape or the Waybar power icon, `yonko-power menu`):
+- **Power modal** (SUPER + Escape or middle-click the Waybar gear, `yonko-power menu`):
   see Waybar above.
 - **Settings** (SUPER + I or the Waybar gear, `yonko-settings`): see below.
 - **Displays** (SUPER + SHIFT + P, `yonko-displays`): see below.
@@ -439,17 +439,19 @@ a lightly blurred and darkened backdrop. It runs only while open.
 ### Settings
 
 `yonko-settings` gathers every yonko setting in one menu, each row with its
-current value:
+current value, with notifications first and the session (power) last:
 
 | Row | Does |
 | --- | --- |
+| Power | the uptime; opens **Lock** (SUPER + ALT + L), **Log out**, **Restart**, **Shut down**, in the power modal's order; the last three ask first, in its style |
+| Notifications | on / do not disturb: turn do not disturb on or off, dismiss all, show the last one (swaync: open its panel); shown when yonko can drive your notification app (mako, dunst, swaync) |
 | Theme | light / dark / nord |
 | Wallpaper | off (the plain theme color), next / previous, choose an image, open the folder; offers to install hyprpaper if it's missing |
 | Displays | opens the display menu (below) |
+| Dim screens | on / off: dim screens without a backlight when idle (hyprsunset runs in the background while on); offers to install hyprsunset if it's missing |
 | Wi-Fi | opens the Wi-Fi menu (shown with NetworkManager) |
 | Bluetooth | off / on / the connected devices; opens the Bluetooth manager (shown with a Bluetooth adapter) |
 | Sound | opens the mixer |
-| Notifications | on / do not disturb (Enter toggles) |
 | Text editor | the app that opens text files: GNOME Text Editor or Neovim |
 | System monitor | btop or htop (Waybar CPU / RAM click) |
 | Apps | the app for each job (terminal, file manager, launcher, lock screen, bar...): only installed ones are offered |
@@ -526,7 +528,8 @@ a count; at most 4 visible; the last 20 are kept.
 
 Mouse: left-click runs the notification's action, right-click dismisses it,
 middle-click dismisses all. Do-not-disturb hides everything except critical
-ones. Try it: `notify-send "Hello" "This is a test"`.
+ones: right-click the Waybar gear (it turns to an outline), SUPER + ALT + N, or
+**Settings → Notifications**, which also dismisses all or shows the last one. Try it: `notify-send "Hello" "This is a test"`.
 
 ## Screenshots
 
@@ -553,13 +556,20 @@ hypridle, started with Hyprland:
 
 | After  | Action                               |
 | ------ | ------------------------------------ |
-| 9 min  | dim backlight (laptops only)         |
+| 9 min  | dim the backlight (laptops); screens without one too, if "dim screens" is on |
 | 10 min | lock                                 |
 | 11 min | screens off (back on with any input) |
 
 Video playback pauses the timer. Suspend is off by default (commented out in
 `hypridle.conf`). `misc.allow_session_lock_restore` lets a new hyprlock take
 over if one ever crashes.
+
+**Dim screens** is off by default: dimming a screen without a backlight needs
+hyprsunset running in the background (~7 MB, idle), so the installer asks
+first (`--dim-screens yes|no`); Settings turns it on or off later. It's kept
+neutral (`hyprsunset.conf`: no color tint; it would otherwise start slightly
+warm). A commented night profile is in the file if you want one. Turning it
+off (or uninstalling) stops only the hyprsunset yonko started.
 
 ## Wallpaper
 
@@ -632,7 +642,7 @@ configs include:
 
 Switching saves the choice in `~/.local/state/yonko/theme`, sets the
 GTK color scheme (GTK apps, browsers and Electron apps that follow the system
-switch too; the GNOME session shares this setting), and reloads Hyprland,
+switch too, through xdg-desktop-portal-gtk; the GNOME session shares this setting), and reloads Hyprland,
 Waybar, kitty and mako live. rofi and hyprlock pick it up next time they open;
 open zsh prompts switch at their next prompt. Rendering is all-or-nothing: a
 bad template changes nothing. GTK 3 apps use stock Adwaita (light or dark).
@@ -721,7 +731,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `yonko-notify` | notification controls (do-not-disturb, dismiss, restore) for mako, dunst or swaync |
 | `yonko-dropdown` | drop-down terminal toggle |
 | `yonko-keys` | keybinding cheat sheet (`--print` for the terminal) |
-| `yonko-brightness` | brightness for Waybar and the brightness keys (`up` / `down`) |
+| `yonko-brightness` | brightness for Waybar and the brightness keys (`up` / `down`), idle dimming (`dim` / `undim`), "dim screens" (`screens on\|off\|status`) |
 | `yonko-monitor` | system monitor: the one chosen at install (btop or htop) |
 | `yonko-mixer` | audio mixer: pulsemixer, wiremix or pavucontrol, whichever is installed |
 | `yonko-update` | pull this repo and re-run `install.sh` (`--check`, `--no-packages`) |
@@ -737,7 +747,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `programs.lua` | terminal, file manager, launcher, main modifier |
 | `monitors.lua` | generic monitor fallback |
 | `env.lua` | environment variables |
-| `autostart.lua` | Waybar, hypridle, clipboard recorder, GTK color scheme |
+| `autostart.lua` | Waybar, hypridle, hyprsunset (if on), clipboard recorder, GTK color scheme |
 | `looks.lua` | gaps, borders, decoration, blur, animations (from the theme) |
 | `layouts.lua` | dwindle / master / scrolling |
 | `workspaces.lua` | 3 workspaces per monitor, left to right |
