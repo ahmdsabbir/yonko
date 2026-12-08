@@ -40,9 +40,22 @@ swappy              @screenshot
 tesseract-ocr
 tesseract-ocr-eng
 
-# Used by keybinds and scripts (brightness, media keys)
+# Used by keybinds and scripts (brightness, media keys, menus, Wi-Fi,
+# opening files, gsettings, pgrep/pkill). Usually preinstalled, but not on a
+# minimal install.
 brightnessctl
 playerctl
+python3
+network-manager
+xdg-utils
+libglib2.0-bin
+procps
+
+# Fonts, cursor, icons (the Nerd Font is downloaded by install.sh)
+fonts-liberation
+fonts-noto-color-emoji
+adwaita-icon-theme
+fontconfig
 
 # Bluetooth stack (bluetui, the Bluetooth manager, is downloaded by
 # install.sh on machines with an adapter)

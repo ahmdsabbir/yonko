@@ -13,7 +13,7 @@
 set -uo pipefail
 
 for cmd in cliphist wl-copy; do
-    command -v "$cmd" >/dev/null || { echo "$cmd is not installed (see packages.*.txt)" >&2; exit 1; }
+    command -v "$cmd" >/dev/null || { echo "$cmd is not installed (see distros/*.txt in the yonko repo)" >&2; exit 1; }
 done
 
 if [[ "${1:-}" == "--clear" ]]; then

@@ -96,6 +96,7 @@ remove_links() {
 unlink_all() {
     local d
     for d in "$REPO"/*/; do
+        [[ "$(basename "$d")" == distros ]] && continue   # package lists, not dotfiles
         remove_links "$(basename "$d")"
     done
 }
@@ -138,6 +139,7 @@ restore_backups() {
 restore_latest_backups() {
     local d src rel target latest
     for d in "$REPO"/*/; do
+        [[ "$(basename "$d")" == distros ]] && continue   # package lists, not dotfiles
         while IFS= read -r -d '' src; do
             rel="${src#"$d"}"
             target="$HOME/$rel"
@@ -223,17 +225,37 @@ restore_defaults() {
 # 3b2. Login screen: switch greetd off, put its config and the boot target back
 # ---------------------------------------------------------------------------
 
+# The change log is a file you own, so anything running as you could edit it.
+# Before acting on it with sudo, accept only the exact entries install.sh
+# writes; anything else is skipped with a warning.
+GREETD_CONF=/etc/greetd/config.toml
+TUIGREET_CACHE=/var/cache/tuigreet
+
+trusted() {  # $1 = entry type, $2.. = its fields
+    case "$1" in
+        sysunit)   [[ "$2" == greetd.service ]] ;;
+        sysenable) [[ "$2" == bluetooth.service ]] ;;
+        target)    [[ "$2" =~ ^[a-z][a-z0-9-]*\.target$ ]] ;;
+        sysbackup) [[ "$2" == "$GREETD_CONF" && "$3" =~ ^${GREETD_CONF//./\\.}\.bak\.[0-9]{8}-[0-9]{6}$ ]] ;;
+        sysdir)    [[ "$2" == "$TUIGREET_CACHE" ]] ;;
+        *)         return 1 ;;
+    esac || { warn "Skipping an unexpected change-log entry: $*"; return 1; }
+}
+
 restore_login() {
     local type a b
     while IFS=$'\t' read -r type a; do
+        trusted "$type" "$a" || continue
         log "Switching off the login screen ($a)"
         run sudo systemctl disable "$a" || warn "Couldn't disable $a; run: sudo systemctl disable $a"
     done < <(entries sysunit)
     while IFS=$'\t' read -r type a; do
+        trusted "$type" "$a" || continue
         log "Boot target: back to $a"
         run sudo systemctl set-default "$a" || warn "Couldn't set the boot target; run: sudo systemctl set-default $a"
     done < <(entries target)
     while IFS=$'\t' read -r type a b; do
+        trusted "$type" "$a" "$b" || continue
         if sudo test -e "$b"; then
             log "Restoring $a"
             run sudo mv "$b" "$a"
@@ -242,6 +264,7 @@ restore_login() {
         fi
     done < <(entries sysbackup)
     while IFS=$'\t' read -r type a; do
+        trusted "$type" "$a" || continue
         [[ -d "$a" ]] || continue
         log "Removing $a"
         run sudo rm -rf "$a"
@@ -257,6 +280,7 @@ restore_login() {
 restore_sysenable() {
     local type unit
     while IFS=$'\t' read -r type unit; do
+        trusted "$type" "$unit" || continue
         log "Turning off $unit (turned on by install.sh)"
         run sudo systemctl disable --now "$unit" || warn "Couldn't turn off $unit; run: sudo systemctl disable --now $unit"
     done < <(entries sysenable)

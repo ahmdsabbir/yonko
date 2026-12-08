@@ -6,7 +6,7 @@
 --        theme.colors.text, theme.look.rounding, theme.color_scheme,
 --        theme.rgb("text"), theme.rgba("shadow", 0.6)
 --
--- Switch themes with `yonko-theme light|dark|toggle` (SUPER+SHIFT+T).
+-- Switch themes with `yonko-theme light|dark|nord|toggle` (SUPER+SHIFT+T).
 
 local DEFAULT = "light"
 

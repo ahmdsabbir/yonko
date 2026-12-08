@@ -7,7 +7,7 @@ Usage: yonko-settings                 the menu
        yonko-settings set KEY VALUE   change one
 
 Keys:  version           yonko's version (shown only)
-       theme             light | dark (yonko-theme list)
+       theme             light | dark | nord (yonko-theme list)
        wallpaper         off | on | next | prev | an image file
                          (off = the plain theme color; needs hyprpaper)
        notifications     on | dnd (do not disturb)

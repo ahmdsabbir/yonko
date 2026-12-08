@@ -18,7 +18,7 @@ notify() { notify-send -a yonko-files "$@" 2>/dev/null || true; }
 
 FD="$(command -v fd || command -v fdfind || true)"
 if [[ -z "$FD" ]]; then
-    echo "fd is not installed (see packages.*.txt)" >&2
+    echo "fd is not installed (see distros/*.txt in the yonko repo)" >&2
     notify "File search unavailable" "fd is not installed (package: fd-find)."
     exit 1
 fi

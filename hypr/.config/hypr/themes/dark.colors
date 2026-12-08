@@ -1,56 +1,56 @@
-# Dark: Nord "Polar Night" blue-greys, soft contrast.
-# Base shades from coolors.co/palette/2e3440-3b4252-434c5e-4c566a;
-# text and accents are soft blue-grey tints of the same family, status and
-# terminal colors are Nord's "Aurora" hues (red and magenta lifted slightly so
-# they stay readable on 2e3440).
+# Dark: neutral greys, soft contrast. Strictly monochrome: no hue anywhere
+# (the Nord theme keeps the blue-greys).
 # THE palette for this theme: Hyprland reads it directly; yonko-theme renders
 # themes/templates/* from it for kitty, Waybar, rofi, hyprlock, mako and GTK.
 # Format: key = value (hex without "#"). Run `yonko-theme apply` after editing.
 
 color_scheme = prefer-dark    # GTK / browsers / Electron
 
-# --- UI (palette shades) ---------------------------------------------------
-base      = 3b4252   # desktop background (a step lighter than windows)
-surface   = 2e3440   # windows, panels, terminal background
-surface2  = 434c5e   # bar pills, header bars, sidebars
-raised    = 3b4252   # cards, popovers
-overlay   = 4c566a   # inactive pills / borders
-bar_bg    = 3e4556   # Waybar background (a shade lighter than the desktop)
-bar_border = 4c566a  # Waybar bottom line
-
-# --- Tints of the same blue-grey -------------------------------------------
-border    = 7b88a1   # active window border
-frame     = 5e6a80   # panel borders (launcher, notifications)
-muted     = 6e7a90   # placeholders, faint hints
-subtext   = b3bccc   # secondary text        (6.5:1; 4.5:1 on pills)
-text      = c5ccd8   # primary text          (7.7:1, soft)
-accent    = 9aa5bb   # selection, active workspace
-accent_fg = 2e3440   # text on accent        (5.0:1)
-sel_bg    = 4c566a   # text selection (terminal)
-sel_fg    = c5ccd8
+# --- UI --------------------------------------------------------------------
+base      = 424242   # desktop background (a step lighter than windows)
+surface   = 343434   # windows, panels, terminal background
+surface2  = 4c4c4c   # bar pills, header bars, sidebars
+raised    = 424242   # cards, popovers
+overlay   = 565656   # inactive pills / borders
+bar_bg    = 444444   # Waybar background (a shade lighter than the desktop)
+bar_border = 565656  # Waybar bottom line
+border    = 878787   # active window border
+frame     = 6a6a6a   # panel borders (launcher, notifications)
+muted     = 797979   # placeholders, faint hints (not for text)
+subtext   = c0c0c0   # secondary text        (6.9:1; 4.7:1 on pills)
+text      = e0e0e0   # primary text          (9.4:1)
+accent    = a4a4a4   # selection, active workspace
+accent_fg = 343434   # text on accent        (5.0:1)
+sel_bg    = 565656   # text selection (terminal)
+sel_fg    = e0e0e0
 shadow    = 000000
 
-# --- Status (Nord Aurora, all >= 4.5:1 on surface) -------------------------
-green     = a3be8c
-red       = d08c93
-yellow    = ebcb8b
-blue      = 81a1c1
-on_status = 2e3440   # text on a status-colored background
+# --- Status ---------------------------------------------------------------
+# Greys too: states are told apart by weight, underline and borders (see the
+# templates), never by hue. red is the strongest ink, for errors and alerts.
+green     = c8c8c8
+red       = ffffff
+yellow    = c8c8c8
+blue      = c8c8c8
+on_status = 343434   # text on a status-colored background
 
 # --- Terminal ANSI colors (kitty; the zsh prompt uses these) ---------------
-c0  = 4c566a
-c1  = d08c93
-c2  = a3be8c
-c3  = ebcb8b
-c4  = 81a1c1
-c5  = bf9bb8
-c6  = 88c0d0
-c7  = b0b8c6
-c8  = 6e7a90   # bright black: deliberately faint (hints, autosuggestions)
-c9  = d4949b
-c10 = b4cba0
-c11 = f0d7a1
-c12 = 94b1cf
-c13 = c3a2bd
-c14 = 9bcbd9
-c15 = d8dee9
+# Monochrome: the "colors" are greys of different brightness, all >= 4.5:1
+# on surface except c0 and c8. Programs that color output (ls, git, diff)
+# still show differences by lightness and bold.
+c0  = 565656
+c1  = f5f5f5   # red: the brightest ink (errors)
+c2  = b0b0b0   # green
+c3  = d0d0d0   # yellow
+c4  = a8a8a8   # blue
+c5  = c0c0c0   # magenta
+c6  = b8b8b8   # cyan
+c7  = cbcbcb
+c8  = 797979   # bright black: deliberately faint (hints, autosuggestions)
+c9  = ffffff
+c10 = c4c4c4
+c11 = e4e4e4
+c12 = bcbcbc
+c13 = d8d8d8
+c14 = cccccc
+c15 = eeeeee

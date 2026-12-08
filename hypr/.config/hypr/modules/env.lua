@@ -1,6 +1,10 @@
 -- See https://wiki.hypr.land/configuring/core/environment-variables/
 
+-- Cursor: Adwaita (grey, packaged on every supported distro) at 24px, so it
+-- looks the same everywhere instead of each distro's own default.
+hl.env("XCURSOR_THEME", "Adwaita")
 hl.env("XCURSOR_SIZE", "24")
+hl.env("HYPRCURSOR_THEME", "Adwaita")
 hl.env("HYPRCURSOR_SIZE", "24")
 
 -- Our scripts live in ~/.local/bin. Make sure apps started from Hyprland

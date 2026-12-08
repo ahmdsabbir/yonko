@@ -42,7 +42,8 @@ hl.layer_rule({
     match = { namespace = "^rofi$" },
 
     blur         = true,
-    ignore_alpha = 0, -- blur behind every pixel, including the faint tint
+    ignore_alpha = 0,    -- blur behind every pixel, including the faint tint
+    dim_around   = true, -- darken the screen behind (strength: dim_around in themes/*.lua)
 })
 
 -- Pop-up tools opened from Waybar (right-click volume / network): float, centered.

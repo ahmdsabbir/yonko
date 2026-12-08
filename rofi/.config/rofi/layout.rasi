@@ -5,7 +5,7 @@
 @import "~/.config/rofi/theme.rasi"
 
 * {
-    font:             "Liberation Mono 12";
+    font:             "Liberation Mono 11";
     background-color: transparent;
     text-color:       @text;
 }
@@ -46,7 +46,7 @@ mainbox {
     spacing:          16px;
     border:           2px solid;
     border-color:     @frame;
-    border-radius:    8px;
+    border-radius:    6px;
     background-color: @surface;
     children:         [ inputbar, message, listview ];
 }
@@ -61,7 +61,7 @@ inputbar {
 
 entry {
     placeholder:       "Type to filter";
-    placeholder-color: @muted;
+    placeholder-color: @subtext;
     text-color:        @text;
     cursor:            text;
 }
@@ -69,7 +69,7 @@ entry {
 textbox-slash {
     expand:     false;
     content:    "/";
-    text-color: @muted;
+    text-color: @subtext;
 }
 
 /* Messages from scripts (e.g. the calculator's hint/result line). */
@@ -84,7 +84,7 @@ textbox {
 /* --- Results -------------------------------------------------------------- */
 
 listview {
-    lines:        6;
+    lines:        8;
     columns:      1;
     spacing:      2px;
     fixed-height: true;
@@ -92,12 +92,12 @@ listview {
     cycle:        true;
 }
 
-/* 80px rows: 8 + (8 + 48 + 8) + 8 */
+/* Text rows, like every other menu (no app icons: they're in color). */
 element {
-    padding:       8px;
-    spacing:       30px;
-    border-radius: 8px;
-    children:      [ element-icon, element-text ];
+    padding:       10px 14px;
+    spacing:       14px;
+    border-radius: 4px;
+    children:      [ element-text ];
 }
 
 element normal.normal,
@@ -111,9 +111,10 @@ element selected.normal {
     text-color:       @accent-fg;
 }
 
+/* Urgent: bold as well as bright, so it differs from active without color. */
 element normal.urgent,
-element alternate.urgent  { text-color: @text; }
-element selected.urgent   { background-color: @accent; text-color: @accent-fg; }
+element alternate.urgent  { text-color: @text; font: "Liberation Mono Bold 11"; }
+element selected.urgent   { background-color: @accent; text-color: @accent-fg; font: "Liberation Mono Bold 11"; }
 element normal.active,
 element alternate.active  { text-color: @text; }
 element selected.active   { background-color: @accent; text-color: @accent-fg; }
@@ -122,7 +123,7 @@ element selected.active   { background-color: @accent; text-color: @accent-fg; }
 element-icon {
     size:             48px;
     padding:          8px;
-    border-radius:    8px;
+    border-radius:    4px;
     background-color: transparent;
 }
 
@@ -142,6 +143,6 @@ error-message {
     padding:          20px;
     border:           2px solid;
     border-color:     @frame;
-    border-radius:    8px;
+    border-radius:    6px;
     background-color: @surface;
 }

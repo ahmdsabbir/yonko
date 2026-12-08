@@ -2,17 +2,21 @@
 # Internet status for Waybar (custom/internet): is the internet reachable,
 # not just the Wi-Fi/cable link?
 #
-# Usage: yonko-internet          print Waybar JSON (run every 30 s by Waybar)
-#        yonko-internet --open   on click: open the login page if a captive
-#                               portal is detected, otherwise just re-check
+# Usage: yonko-internet          print Waybar JSON (every 5 min, and after
+#                               a click or signal)
+#        yonko-internet --open   on click: check now; open the login page if
+#                               a captive portal is detected
 #
-# Uses NetworkManager's connectivity check (one tiny HTTP request to the URI in
-# NetworkManager's [connectivity] config: Ubuntu and Fedora ship one).
+# Reads NetworkManager's connectivity state, which NetworkManager keeps up to
+# date itself (it checks on every network change and every few minutes, with
+# one tiny HTTP request to the URI in its [connectivity] config). Only a click
+# asks for an extra check, so the bar never wakes the network on its own.
 
 set -uo pipefail
 
 if [[ "${1:-}" == "--open" ]]; then
-    if [[ "$(nmcli networking connectivity 2>/dev/null)" == portal ]]; then
+    # Check now; Waybar re-runs the status line right after (exec-on-event).
+    if [[ "$(timeout 15 nmcli networking connectivity check 2>/dev/null)" == portal ]]; then
         # Any plain-HTTP page triggers the portal's redirect to its login page;
         # neverssl.com exists for exactly this.
         xdg-open "http://neverssl.com/" >/dev/null 2>&1 &
@@ -20,7 +24,7 @@ if [[ "${1:-}" == "--open" ]]; then
     exit 0
 fi
 
-state="$(timeout 15 nmcli networking connectivity check 2>/dev/null || echo unknown)"
+state="$(timeout 5 nmcli networking connectivity 2>/dev/null || echo unknown)"
 now="$(date +%H:%M:%S)"
 
 case "$state" in

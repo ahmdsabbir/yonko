@@ -19,9 +19,11 @@ text-color=#{{subtext}}
 border-color=#{{overlay}}
 default-timeout=3000
 
-# Critical: red border, stays until dismissed.
+# Critical: a thicker border in the strongest ink, stays until dismissed.
+# Shown by weight, not just color.
 [urgency=critical]
 border-color=#{{red}}
+border-size=4
 default-timeout=0
 
 # Do-not-disturb hides everything except critical notifications.

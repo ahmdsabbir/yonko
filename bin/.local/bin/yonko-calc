@@ -13,7 +13,7 @@ set -uo pipefail
 
 # Launched by the user: hand over to rofi, which calls us back below.
 if [[ -z "${ROFI_RETV:-}" ]]; then
-    command -v qalc >/dev/null || { echo "qalc is not installed (see packages.*.txt)" >&2; exit 1; }
+    command -v qalc >/dev/null || { echo "qalc is not installed (see distros/*.txt in the yonko repo)" >&2; exit 1; }
     exec rofi -show calc -modi "calc:$0" -no-show-icons \
         -theme-str 'element { children: [ element-text ]; padding: 10px 14px; }'
 fi

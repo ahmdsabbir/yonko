@@ -1,0 +1,12 @@
+-- Example host file. Copy it to hosts/<hostname>.lua (`hostname` prints the
+-- name) and it loads on that machine only, after every other module.
+--
+-- Files here are part of the repo, so a public fork shows the machine's
+-- hostname. For settings you'd rather keep private, use
+-- ~/.config/hypr/user.lua instead (outside the repo, loaded last).
+--
+-- Monitors are easier in the display menu (SUPER+SHIFT+P); its saved
+-- settings win over this file.
+
+-- A laptop screen at 125%:
+-- hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = "1.25" })

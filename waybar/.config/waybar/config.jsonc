@@ -123,11 +123,12 @@
     },
 
     // Screen brightness (laptops; hidden without a backlight, e.g. desktops).
-    // Scroll = brightness, same steps as the brightness keys.
+    // Scroll = brightness, same steps as the brightness keys. No polling:
+    // the keys, scrolling and the idle dim refresh it (pkill -RTMIN+10 waybar).
     "custom/brightness": {
         "exec": "$HOME/.local/bin/yonko-brightness",
         "return-type": "json",
-        "interval": 10,
+        "interval": "once",
         "signal": 10,
         "on-scroll-up": "$HOME/.local/bin/yonko-brightness up",
         "on-scroll-down": "$HOME/.local/bin/yonko-brightness down"
@@ -168,14 +169,15 @@
         "on-click": "$HOME/.local/bin/yonko-bluetooth"
     },
 
-    // Internet reachability (not just the link): NetworkManager's check,
-    // refreshed every 30 s. Click: re-check (opens the login page on a
-    // captive portal). Refresh from scripts: pkill -RTMIN+8 waybar
+    // Internet reachability (not just the link): NetworkManager's own
+    // connectivity state, read every 5 min (no extra network traffic).
+    // Click: check now (opens the login page on a captive portal).
+    // Refresh from scripts: pkill -RTMIN+8 waybar
     "custom/internet": {
         "exec": "$HOME/.local/bin/yonko-internet",
         "return-type": "json",
         "format": "{} <span alpha='25%'>|</span>",
-        "interval": 30,
+        "interval": 300,
         "signal": 8,
         "on-click": "$HOME/.local/bin/yonko-internet --open",
         "exec-on-event": true

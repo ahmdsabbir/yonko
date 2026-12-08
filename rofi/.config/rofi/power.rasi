@@ -5,7 +5,7 @@
 @import "~/.config/rofi/theme.rasi"
 
 * {
-    font:             "Liberation Mono 12";
+    font:             "Liberation Mono 11";
     background-color: transparent;
     text-color:       @text;
 }
@@ -38,16 +38,16 @@ row {
 mainbox {
     expand:           false;
     width:            700px;
-    padding:          30px;
+    padding:          28px;
     spacing:          22px;
     border:           2px solid;
     border-color:     @frame;
-    border-radius:    14px;
+    border-radius:    6px;
     background-color: @surface;
     children:         [ message, listview ];
 }
 
-/* --- Header: "sabbir · up 3h 12m" / "Shut down the computer?" -------------- */
+/* --- Header: "user · up 3h 12m" / "Shut down the computer?" ---------------- */
 
 message {
     padding: 0;
@@ -74,7 +74,7 @@ listview {
 element {
     orientation:      vertical;
     padding:          26px 0 22px 0;
-    border-radius:    12px;
+    border-radius:    4px;
     background-color: @surface2;
     text-color:       @subtext;
     children:         [ element-text ];

@@ -38,8 +38,9 @@ in the PR and why: that's a conversation, not an automatic no.
 
 ## Packages and downloads
 
-8. **Prefer distro packages**, in both `packages.ubuntu.txt` and
-   `packages.fedora.txt` (same feature on both, or say why not).
+8. **Prefer distro packages**, in every package list in `distros/`
+   (`distros/ubuntu.txt`, `distros/fedora.txt`, ...): same feature on all
+   of them, or say why not.
 9. **Downloads are pinned and verified:** an exact version, and its sha256
    checked before anything is installed or run. No `curl | sh`, no "latest".
 10. **No new background processes unless opt-in.** No polling scripts, no

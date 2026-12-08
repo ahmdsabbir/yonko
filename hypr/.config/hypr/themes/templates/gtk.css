@@ -11,7 +11,7 @@
         --headerbar-bg-color:       #{{surface2}};
         --headerbar-fg-color:       #{{text}};
         --headerbar-backdrop-color: #{{surface}};
-        --headerbar-shade-color:    rgba(0, 0, 0, 0.08);
+        --headerbar-shade-color:    alpha(#{{shadow}}, 0.08);
 
         --sidebar-bg-color:           #{{surface2}};
         --sidebar-fg-color:           #{{text}};

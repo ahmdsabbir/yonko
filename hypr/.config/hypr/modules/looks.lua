@@ -77,7 +77,7 @@ hl.animation({ leaf = "global",     enabled = true, speed = 3,   bezier = "quick
 hl.animation({ leaf = "windows",    enabled = true, speed = 2.5, bezier = "easeOutQuint", style = "popin 90%" })
 hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.5, bezier = "linear",       style = "popin 90%" })
 hl.animation({ leaf = "fade",       enabled = true, speed = 2,   bezier = "quick" })
-hl.animation({ leaf = "border",     enabled = true, speed = 3,   bezier = "linear" })
+hl.animation({ leaf = "border",     enabled = false }) -- color switches instantly: no redraw on focus changes
 hl.animation({ leaf = "layers",     enabled = true, speed = 2,   bezier = "easeOutQuint", style = "fade" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 2,   bezier = "easeOutQuint", style = "fade" })
 -- Special workspaces (scratchpad, drop-down terminal) slide in from the top.

@@ -3,7 +3,8 @@
 #
 # Colors for the yonko-zsh prompt, read by the theme at each prompt.
 # Monochrome to match the desktop: greys for structure, the palette's status
-# colors only for changes and errors.
+# keys (greys too, except in the Nord theme) for changes and errors. Each
+# state also has its own glyph, so nothing relies on color.
 #
 #   frame  ╭─ ╰─ lines             staged    ✚
 #   folder folder icon + path      modified  ●
@@ -18,14 +19,14 @@ _yonko_theme_colors=(
     frame     '#{{muted}}'
     folder    '#{{text}}'
     branch    '#{{subtext}}'
-    faint     '#{{c8}}'
+    faint     '#{{subtext}}'
     ok        '#{{text}}'
     err       '#{{red}}'
     ssh       '#{{yellow}}'
     root      '#{{red}}'
     staged    '#{{green}}'
     modified  '#{{yellow}}'
-    untracked '#{{c8}}'
+    untracked '#{{subtext}}'
     conflict  '#{{red}}'
     sync      '#{{subtext}}'
     op        '#{{yellow}}'

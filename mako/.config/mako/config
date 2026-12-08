@@ -21,9 +21,8 @@ margin=6
 anchor=top-right
 layer=top
 
-icons=1
-icon-location=left
-max-icon-size=40
+# App icons off: they come in color.
+icons=0
 
 # --- Behaviour ---------------------------------------------------------------
 

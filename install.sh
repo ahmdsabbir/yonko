@@ -48,7 +48,7 @@ HYPRLAND_MIN=0.55   # first release with the Lua config
 HYPRLAND_TESTED=0.57
 
 # Distro menu: id, label. A distro is supported once it has
-# packages.<id>.txt and the package functions below know its package manager.
+# distros/<id>.txt and the package functions below know its package manager.
 DISTRO_IDS=(ubuntu arch fedora)
 DISTRO_LABELS=("Ubuntu" "Arch Linux" "Fedora")
 
@@ -65,7 +65,7 @@ WALLPAPER_FILE="$STATE_DIR/wallpaper"   # the remembered --wallpaper answer (rea
 WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
 LOGIN_CHOICE=""
 LOGIN_FILE="$STATE_DIR/login"     # "none" after --no-login-screen
-EXTRA_PACKAGES=()                 # installed along with packages.<distro>.txt
+EXTRA_PACKAGES=()                 # installed along with distros/<distro>.txt
 STOW_PACKAGES=()
 OMZ_DIR="$HOME/.oh-my-zsh"
 ZSH_SKIPPED=0
@@ -74,6 +74,8 @@ ZSH_SKIPPED=0
 # downloaded (pinned release) unless fontconfig already knows the font.
 NERD_FONT="FantasqueSansM Nerd Font"
 NERD_FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/FantasqueSansMono.tar.xz"
+# From the release's SHA-256.txt; checked before anything is unpacked.
+NERD_FONT_SHA256="e7e0d7bd558a4e1cc0b448b8dfc6ae0bb7977683aaab6ddab24761e274d0a3dc"
 
 # Bluetooth manager (bluetui, a terminal app). Installed from the distro's
 # repos when they have it (updated by apt / dnf); otherwise this pinned
@@ -214,7 +216,7 @@ check_hyprland() {
 # Distro selection
 # ---------------------------------------------------------------------------
 
-is_supported() { [[ "$1" == ubuntu || "$1" == fedora ]] && [[ -f "$REPO/packages.$1.txt" ]]; }
+is_supported() { [[ "$1" == ubuntu || "$1" == fedora ]] && [[ -f "$REPO/distros/$1.txt" ]]; }
 
 # True if packages can be installed / removed here.
 managed() { [[ "$DISTRO" != none ]] && is_supported "$DISTRO"; }
@@ -278,7 +280,7 @@ choose_distro() {
     fi
     if [[ "$DISTRO" != none ]] && ! is_supported "$DISTRO"; then
         warn "$DISTRO isn't supported yet: not installing packages."
-        warn "Install the ones in packages.fedora.txt yourself (names may differ)."
+        warn "Install the ones in distros/fedora.txt yourself (names may differ)."
     fi
     if managed; then
         case "$DISTRO" in
@@ -378,7 +380,7 @@ load_package_list() {
         [[ -n "$name" ]] || continue
         PKG_LIST+=("$name")
         [[ "$job" == @* ]] && JOB_PKG[${job#@}]="$name"
-    done < "$REPO/packages.$DISTRO.txt"
+    done < "$REPO/distros/$DISTRO.txt"
     return 0
 }
 
@@ -1202,15 +1204,18 @@ install_fonts() {
         [[ -d "$d" ]] || made=("$d" "${made[@]}")
     done
     tmp="$(mktemp -d)"
-    if curl -fsSL --retry 2 --connect-timeout 15 -o "$tmp/font.tar.xz" "$NERD_FONT_URL" \
-        && mkdir -p "$dir" && tar -xJf "$tmp/font.tar.xz" -C "$dir"; then
+    if ! curl -fsSL --retry 2 --connect-timeout 15 -o "$tmp/font.tar.xz" "$NERD_FONT_URL"; then
+        warn "Downloading the Nerd Font failed: icons will show as boxes. Re-run ./install.sh later."
+    elif ! printf '%s  %s\n' "$NERD_FONT_SHA256" "$tmp/font.tar.xz" | sha256sum -c --status; then
+        warn "The Nerd Font download doesn't match its checksum: not installed (icons will show as boxes)."
+    elif mkdir -p "$dir" && tar -xJf "$tmp/font.tar.xz" -C "$dir"; then
         # Only a folder this script created is removed again by uninstall.sh.
         for d in "${made[@]}"; do record mkdir "$d"; done
         (( existed )) || record font "$dir"
         command -v fc-cache >/dev/null && fc-cache -f "$dir" >/dev/null 2>&1 || true
         log "Installed $NERD_FONT into ${dir/#$HOME/\~}"
     else
-        warn "Downloading the Nerd Font failed: icons will show as boxes. Re-run ./install.sh later."
+        warn "Unpacking the Nerd Font failed: icons will show as boxes. Re-run ./install.sh later."
         (( existed )) || rm -rf "$dir"
     fi
     rm -rf "$tmp"
@@ -1366,6 +1371,8 @@ plan_links() {
     if (( ${#STOW_PACKAGES[@]} == 0 )); then
         local d
         for d in "$REPO"/*/; do
+            # distros/ holds the package lists, not dotfiles.
+            [[ "$(basename "$d")" == distros ]] && continue
             STOW_PACKAGES+=("$(basename "$d")")
         done
     fi
@@ -1395,7 +1402,7 @@ plan_links() {
     fi
 
     for p in "${STOW_PACKAGES[@]}"; do
-        [[ -d "$REPO/$p" ]] || die "No such package: $p"
+        [[ -d "$REPO/$p" && "$p" != distros && "$p" != .* ]] || die "No such package: $p"
     done
 }
 

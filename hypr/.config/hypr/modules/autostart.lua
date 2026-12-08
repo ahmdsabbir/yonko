@@ -34,7 +34,10 @@ hl.on("hyprland.start", function ()
 
     -- Password prompts for apps (mounting drives, admin actions).
     if apps.polkit == "hyprpolkitagent" then
-        hl.exec_cmd("systemctl --user start hyprpolkitagent")
+        -- Say so if it isn't installed: without it, admin prompts just fail.
+        hl.exec_cmd("systemctl --user start hyprpolkitagent || notify-send -u critical -a yonko"
+            .. " 'No password prompt app' 'hyprpolkitagent is not installed: apps that need"
+            .. " your password will fail. Re-run ./install.sh, or pick another in Settings, Apps.'")
     else
         start_once("polkit")
     end
@@ -43,6 +46,7 @@ hl.on("hyprland.start", function ()
     start_once("idle")
 
     -- Record clipboard history for SUPER+SHIFT+V (needs wl-clipboard + cliphist).
-    hl.exec_cmd("command -v cliphist >/dev/null && wl-paste --type text  --watch cliphist store")
-    hl.exec_cmd("command -v cliphist >/dev/null && wl-paste --type image --watch cliphist store")
+    -- exec: the watcher replaces the shell instead of keeping it around.
+    hl.exec_cmd("command -v cliphist >/dev/null && exec wl-paste --type text  --watch cliphist store")
+    hl.exec_cmd("command -v cliphist >/dev/null && exec wl-paste --type image --watch cliphist store")
 end)

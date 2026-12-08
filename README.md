@@ -1,8 +1,8 @@
 # yonko
 
 My Hyprland setup: minimal, monotone, easy on the eyes and light on the
-machine. Built from scratch on top of the stock config, with a light and a dark
-theme that switch everything at once.
+machine. Built from scratch on top of the stock config, with light and dark
+monochrome themes (plus a Nord one) that switch everything at once.
 
 It's a theme for an existing Hyprland install: it doesn't install Hyprland,
 it adds the look on top. It shows you everything before changing anything, asks
@@ -56,7 +56,7 @@ whether to use ours, keep yours, or both ([Your own apps](#your-own-apps)).
 | File manager    | Nautilus *                             |
 | Password prompts | hyprpolkitagent *                     |
 | Bluetooth       | bluetui * (only with a Bluetooth adapter) |
-| Themes          | `yonko-theme` (light / dark)            |
+| Themes          | `yonko-theme` (light / dark / nord)     |
 
 ## Keybindings
 
@@ -109,7 +109,7 @@ terminal).
 | SUPER + L | lock screen |
 | SUPER + Escape | power menu (lock, log out, restart, shut down) |
 | SUPER + M | exit Hyprland |
-| SUPER + SHIFT + T | switch light / dark theme |
+| SUPER + SHIFT + T | switch light / dark theme (dark = dark or nord, the last used) |
 | SUPER + W | next wallpaper (if wallpapers are on) |
 | SUPER + I | settings: theme, displays, apps, updates... |
 | SUPER + SHIFT + P | displays: layout, resolution, scale, rotation |
@@ -145,7 +145,7 @@ cd ~/yonko
 5. **Shows the plan and asks before changing anything**: packages to install,
    packages already there, your apps kept / switched off / uninstalled, config
    files to move aside, what gets linked.
-6. Installs only the missing packages from `packages.<distro>.txt`, from
+6. Installs only the missing packages from `distros/<distro>.txt`, from
    whatever repos you have enabled. The `hypr*` tools (hyprlock, hypridle,
    hyprpicker, hyprpolkitagent) come from wherever your Hyprland came from;
    if no repo has one, the plan lists it as skipped.
@@ -182,8 +182,8 @@ yours doesn't ask), and records every change in
 
 | Distro | Packages |
 | ------ | -------- |
-| Ubuntu | [`packages.ubuntu.txt`](packages.ubuntu.txt) (apt) |
-| Fedora | [`packages.fedora.txt`](packages.fedora.txt) (dnf). Fedora has no `pulsemixer`, so the mixer is `wiremix` |
+| Ubuntu | [`distros/ubuntu.txt`](distros/ubuntu.txt) (apt) |
+| Fedora | [`distros/fedora.txt`](distros/fedora.txt) (dnf). Fedora has no `pulsemixer`, so the mixer is `wiremix` |
 | Arch   | not yet: install packages yourself, linking still works |
 
 ### Your own apps
@@ -279,7 +279,7 @@ With `--no-login-screen`, start Hyprland from the console with
 [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && exec start-hyprland
 ```
 
-To add a distro: create `packages.<id>.txt` and teach the package helpers in
+To add a distro: create `distros/<id>.txt` (`<id>` is `ID` from `/etc/os-release`) and teach the package helpers in
 `install.sh` (`pkg_installed`, `pkg_available`, ...) and `uninstall.sh` its
 package manager.
 
@@ -363,8 +363,8 @@ Text only: no pills or boxes, just spaced-out text and icons on a plain bar.
 ![Waybar, light theme](.github/screenshots/bar-light.webp)
 ![Waybar, dark theme](.github/screenshots/bar-dark.webp)
 
-State shows through color: dim = off or muted, bright = needs a look, red =
-critical. Hovering a clickable module brightens it. Modules react to events or
+State shows by lightness and weight, never by hue alone: dim = off or muted,
+bright and bold = needs a look, strongest ink, bold and underlined = critical. Hovering a clickable module brightens it. Modules react to events or
 poll rarely; no custom scripts run in the background.
 
 **Left:** workspace dots, then the tray.
@@ -383,7 +383,7 @@ CPU, RAM │ bell, settings, power.
 | Module | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
 | Privacy | only while the mic or screen sharing is in use | — | — | — |
-| CPU / RAM | `20% 󰻠  32% 󰍛`; a value turns bright above its warning level and red when critical | system monitor (btop or htop) | — | — |
+| CPU / RAM | `20% 󰻠  32% 󰍛`; a value turns bright and bold above its warning level, and underlined when critical | system monitor (btop or htop) | — | — |
 | Media | `󰏤` / `󰐊` while something plays (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
 | Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer / wiremix) |
@@ -391,7 +391,7 @@ CPU, RAM │ bell, settings, power.
 | Network | Wi-Fi name + signal, or 󰈀 on Ethernet | Wi-Fi menu | — | network settings (nmtui) |
 | Bluetooth | `󰂯` on, `󰂲` off, `󰂱` connected (with the device's battery, e.g. `80% 󰂱`); hidden without Bluetooth (hover: connected devices) | Bluetooth manager | — | — |
 | Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 30 s) | re-check; opens the login page on captive portals | — | — |
-| Battery | laptops only: `76% 󰁿`, a bolt while charging, a plug on AC; bright at 25%, red at 10%, with a notification at each (hover: time left, power draw, health) | — | — | — |
+| Battery | laptops only: `76% 󰁿`, a bolt while charging, a plug on AC; bright and bold at 25%, underlined at 10%, with a notification at each (hover: time left, power draw, health) | — | — | — |
 | Clock | `24/11 10:59` | — | — | — (hover: calendar) |
 | Clipboard | `󰅌` | clipboard history | — | — |
 | Notifications | `󰂚`, or `󰂛` in do-not-disturb | do not disturb | — | dismiss all (middle-click: show last) |
@@ -413,8 +413,8 @@ preselected: Enter on the action or **Y** confirms, **N** or Esc cancels
 ## Launcher and menus
 
 rofi, styled after the "hyprink monotone" launcher: a centered 764 px panel
-with 80 px rows, big icons, a solid selected row, over a lightly blurred
-backdrop. It runs only while open.
+with text rows (no app icons: they come in color), a solid selected row, over
+a lightly blurred and darkened backdrop. It runs only while open.
 
 - **Apps** (SUPER + SPACE): most-used first; terminal apps open in the terminal (kitty, or yours).
 - **Calculator** (SUPER + =, `yonko-calc`, qalc): type, Enter to calculate,
@@ -423,7 +423,7 @@ backdrop. It runs only while open.
   `now + 3 days`.
 - **Emoji / symbols** (SUPER + .): Enter copies.
 - **Window switcher** (SUPER + Tab, `yonko-windows`): every window, most recent
-  first, with app icons.
+  first.
 - **Clipboard history** (SUPER + SHIFT + V or the Waybar icon,
   `yonko-clipboard`): Enter copies again, Shift + Delete removes an entry,
   `yonko-clipboard --clear` wipes it all.
@@ -443,7 +443,7 @@ current value:
 
 | Row | Does |
 | --- | --- |
-| Theme | light / dark |
+| Theme | light / dark / nord |
 | Wallpaper | off (the plain theme color), next / previous, choose an image, open the folder; offers to install hyprpaper if it's missing |
 | Displays | opens the display menu (below) |
 | Wi-Fi | opens the Wi-Fi menu (shown with NetworkManager) |
@@ -519,8 +519,9 @@ yonko-displays layout extend       # or: mirror, only "Laptop screen"
 ## Notifications
 
 mako: top-right pop-ups in the theme's colors (small app name, bold title,
-body, icon). Low urgency is faint and leaves after 3 s, normal after 5 s,
-critical has a red border and stays. Repeats from the same app are grouped with
+body; no app icons, they come in color). Low urgency is faint and leaves
+after 3 s, normal after 5 s, critical has a thick border in the strongest ink
+and stays. Repeats from the same app are grouped with
 a count; at most 4 visible; the last 20 are kept.
 
 Mouse: left-click runs the notification's action, right-click dismisses it,
@@ -543,9 +544,10 @@ From a terminal: `yonko-screenshot area|screen|window|all|text [--delay N]`.
 
 ## Lock screen and idle
 
-hyprlock: flat background, large light-weight clock, date, and a password
-field whose border shows what's happening (darker while checking, red on a
-wrong password, amber with Caps Lock on). Nothing renders behind it.
+hyprlock: flat background, large clock, date, and a password field whose
+border shows what's happening (a different shade while checking, the
+strongest ink plus a message on a wrong password, another shade with Caps Lock
+on). Nothing renders behind it.
 
 hypridle, started with Hyprland:
 
@@ -583,16 +585,19 @@ hyprpaper if the installer installed it.
 
 ## Themes
 
-Two themes, switched as a whole:
+Three themes, switched as a whole. light and dark are strictly monochrome:
+neutral greys only, states shown by lightness, weight and underlines, and even
+the terminal's 16 colors are greys. nord is the one with hue.
 
 | Theme | Look |
 | --- | --- |
-| **light** | monotone ink on grey paper (inspired by "hyprink monotone"): `#d9d9d9` desktop, `#cccccc` windows, `#3b3b3b` text |
-| **dark** | Nord "Polar Night" blue-greys, soft contrast: `#3b4252` desktop, `#2e3440` windows, `#c5ccd8` text, Nord "Aurora" accents |
+| **light** | monotone ink on grey paper (inspired by "hyprink monotone"): `#d9d9d9` desktop, `#cccccc` windows, `#262626` text |
+| **dark** | neutral greys, soft contrast: `#424242` desktop, `#343434` windows, `#e0e0e0` text |
+| **nord** | Nord "Polar Night" blue-greys: `#3b4252` desktop, `#2e3440` windows, `#c5ccd8` text, Nord "Aurora" accents and terminal colors |
 
 ```sh
-yonko-theme toggle      # or SUPER + SHIFT + T
-yonko-theme dark        # / light
+yonko-theme toggle      # or SUPER + SHIFT + T: light <-> dark (or nord, if that was the last dark one)
+yonko-theme nord        # / dark / light
 yonko-theme             # current theme
 yonko-theme apply       # re-generate after editing a palette or template
 ```
@@ -760,9 +765,9 @@ config. To add a machine, create `hypr/.config/hypr/hosts/$(hostname).lua`, e.g.
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = "1.25" })
 ```
 
-| Host       | Notes |
-| ---------- | ----- |
-| `sabbirpc` | desktop, two 1080p monitors (Mi left, Redmi right) |
+See `hosts/example.lua`. Host files are part of the repo, so a public fork
+shows that machine's hostname; for private settings use
+`~/.config/hypr/user.lua` instead (outside the repo, loaded last).
 
 ## Status
 

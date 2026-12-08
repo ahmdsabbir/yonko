@@ -5,7 +5,7 @@
 
 configuration {
     modi:                "drun,run";
-    show-icons:          true;
+    show-icons:          false;  /* app icons are in color; text only */
     terminal:            "yonko-term";   /* the chosen terminal (yonko-app); ~/.local/bin is on PATH (env.lua) */
 
     /* Apps: name only; most-used first (rofi keeps launch history). */

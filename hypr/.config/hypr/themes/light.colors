@@ -16,35 +16,40 @@ bar_border = b5b5b5  # Waybar bottom line
 border    = 7a7a7a   # active window border
 frame     = 474747   # panel borders (launcher, notifications)
 muted     = 828282   # placeholders, faint hints
-subtext   = 646464   # secondary text
-text      = 3b3b3b   # primary text
+subtext   = 505050   # secondary text      (5.0:1 on surface)
+text      = 262626   # primary text        (9.4:1 on surface)
 accent    = 474747   # selection, active workspace
 accent_fg = c8c8c8   # text on accent
 sel_bg    = b0b0b0   # text selection (terminal)
-sel_fg    = 3b3b3b
+sel_fg    = 262626
 shadow    = 8f8f8f
 
-# --- Status ink (all >= 4.5:1 on surface) ----------------------------------
-green     = 0b5c2c
-red       = 8a2f2f
-yellow    = 6b5410
-blue      = 2b4a75
+# --- Status ---------------------------------------------------------------
+# Greys too: states are told apart by weight, underline and borders (see the
+# templates), never by hue. red is the strongest ink, for errors and alerts.
+green     = 3b3b3b
+red       = 000000
+yellow    = 3b3b3b
+blue      = 3b3b3b
 on_status = d9d9d9   # text on a status-colored background
 
 # --- Terminal ANSI colors (kitty; the zsh prompt uses these) ---------------
-c0  = 3b3b3b
-c1  = 8a2f2f
-c2  = 0b5c2c
-c3  = 6b5410
-c4  = 2b4a75
-c5  = 663d69
-c6  = 1f5c5c
+# Monochrome: the "colors" are greys of different depth, all >= 4.5:1 on
+# surface except c8. Programs that color output (ls, git, diff) still show
+# differences by lightness and bold.
+c0  = 262626
+c1  = 000000   # red: the strongest ink (errors)
+c2  = 4a4a4a   # green
+c3  = 3d3d3d   # yellow
+c4  = 333333   # blue
+c5  = 444444   # magenta
+c6  = 505050   # cyan
 c7  = 555555   # "white": dark enough to read on the light background
 c8  = 6b6b6b   # bright black: deliberately faint (hints, autosuggestions)
-c9  = 7a3a3a
-c10 = 2c5e3d
-c11 = 62501c
-c12 = 3d5578
-c13 = 6a4a6d
-c14 = 2c5655
-c15 = 474747
+c9  = 1a1a1a
+c10 = 404040
+c11 = 2e2e2e
+c12 = 2a2a2a
+c13 = 383838
+c14 = 474747
+c15 = 1f1f1f

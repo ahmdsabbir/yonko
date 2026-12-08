@@ -27,7 +27,7 @@ CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 die() { notify-send -u low -a Screenshot "Screenshot failed" "$1" 2>/dev/null; echo "yonko-screenshot: $1" >&2; exit 1; }
 
 for cmd in grim wl-copy; do
-    command -v "$cmd" >/dev/null || die "$cmd is not installed (see packages.*.txt)"
+    command -v "$cmd" >/dev/null || die "$cmd is not installed (see distros/*.txt in the yonko repo)"
 done
 
 mode="${1:-}"; shift || true
@@ -85,7 +85,7 @@ select_area() {
 # --- Text (OCR): nothing is saved, only the text is copied -------------------------
 
 if [[ "$mode" == text ]]; then
-    command -v tesseract >/dev/null || die "tesseract is not installed (see packages.*.txt)"
+    command -v tesseract >/dev/null || die "tesseract is not installed (see distros/*.txt in the yonko repo)"
     select_area
     # Capture at 2x: OCR reads small UI text much better when upscaled.
     # Trailing spaces trimmed; leading blank lines dropped ($(...) drops trailing ones).
