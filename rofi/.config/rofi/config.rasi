@@ -8,8 +8,11 @@ configuration {
     show-icons:          false;  /* app icons are in color; text only */
     terminal:            "yonko-term";   /* the chosen terminal (yonko-app); ~/.local/bin is on PATH (env.lua) */
 
-    /* Apps: name only; most-used first (rofi keeps launch history). */
-    drun-display-format: "{name}";
+    /* Apps: the name, then the app's own description (Comment= in its
+     * .desktop file; most apps have one) a size smaller, in the same ink
+     * so it stays readable when the row is selected. Apps without one show
+     * just the name. Most-used first (rofi keeps launch history). */
+    drun-display-format: "{name}[<span size='small'>   {comment}</span>]";
     disable-history:     false;
 
     case-sensitive:      false;

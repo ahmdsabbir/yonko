@@ -436,7 +436,9 @@ rofi, styled after the "hyprink monotone" launcher: a centered 764 px panel
 with text rows (no app icons: they come in color), a solid selected row, over
 a lightly blurred and darkened backdrop. It runs only while open.
 
-- **Apps** (SUPER + SPACE): most-used first; terminal apps open in the terminal (kitty, or yours).
+- **Apps** (SUPER + SPACE): most-used first, each with the app's own one-line
+  description a size smaller (e.g. "Google Chrome   Access the Internet");
+  terminal apps open in the terminal (kitty, or yours).
 - **Calculator** (SUPER + =, `yonko-calc`, qalc): type, Enter to calculate,
   Enter on the result to copy it. E.g. `2^10`, `15% * 80`, `5 km to mi`,
   `90 min to h`, `100 fahrenheit to celsius`, `50 USD to EUR` (offline rates),

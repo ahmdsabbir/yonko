@@ -6,6 +6,11 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
+## 0.2.1 (2026-12-08)
+
+- **Launcher:** each app shows its own one-line description (from its
+  .desktop file) a size smaller, next to the name.
+
 ## 0.2.0 (2026-12-08)
 
 A calmer, readable bar. Changes what you see: CPU / RAM and the internet
