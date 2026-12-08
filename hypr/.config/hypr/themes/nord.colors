@@ -16,13 +16,14 @@ surface   = 2e3440   # windows, panels, terminal background
 surface2  = 434c5e   # bar pills, header bars, sidebars
 raised    = 3b4252   # cards, popovers
 overlay   = 4c566a   # inactive pills / borders
-bar_bg    = 3e4556   # Waybar background (a shade lighter than the desktop)
-bar_border = 4c566a  # Waybar bottom line
+bar_bg    = 242933   # Waybar background: the darkest surface (a step below Polar Night)
+bar_border = 3b4252  # Waybar bottom line and hover fill (text on it 6.2:1)
 
 # --- Tints of the same blue-grey -------------------------------------------
 border    = 7b88a1   # active window border
 frame     = 5e6a80   # panel borders (launcher, notifications)
 muted     = 6e7a90   # placeholders, faint hints
+dim       = 8c96aa   # Waybar: off / muted / empty (4.9:1 on bar_bg; subtext 7.6, text 9.0, red 5.5)
 subtext   = b3bccc   # secondary text        (6.5:1; 4.5:1 on pills)
 text      = c5ccd8   # primary text          (7.7:1, soft)
 accent    = 9aa5bb   # selection, active workspace

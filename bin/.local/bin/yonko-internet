@@ -3,7 +3,8 @@
 # not just the Wi-Fi/cable link?
 #
 # Usage: yonko-internet          print Waybar JSON (every 5 min, and after
-#                               a click or signal)
+#                               a click or signal); empty text while
+#                               online, which hides the module
 #        yonko-internet --open   on click: check now; open the login page if
 #                               a captive portal is detected
 #
@@ -28,7 +29,7 @@ state="$(timeout 5 nmcli networking connectivity 2>/dev/null || echo unknown)"
 now="$(date +%H:%M:%S)"
 
 case "$state" in
-    full)    text="󰖟";          class="online";  tip="Internet: online" ;;
+    full)    text="";           class="online";  tip="Internet: online" ;;   # hidden while online
     limited) text="󰖟 limited";  class="limited"; tip="Connected to the network, but no internet" ;;
     portal)  text="󰖟 login";    class="portal";  tip="Login required (captive portal) · click to open it" ;;
     none)    text="󰖪 offline";  class="offline"; tip="No network connection" ;;

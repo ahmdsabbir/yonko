@@ -360,43 +360,63 @@ sets at login.
 
 ## Waybar
 
-Text only: no pills or boxes, just spaced-out text and icons on a plain bar.
+Text only: no pills, boxes or dividers, just icons and text on a plain bar,
+grouped by spacing (12 px within a group, 24 px between groups). The bar is
+the darkest surface in dark themes and the lightest in light.
 
 ![Waybar, light theme](.github/screenshots/bar-light.webp)
 ![Waybar, dark theme](.github/screenshots/bar-dark.webp)
 
-State shows by lightness and weight, never by hue alone: dim = off or muted,
-bright and bold = needs a look, strongest ink, bold and underlined = critical. Hovering a clickable module brightens it. Modules react to events or
-poll rarely; no custom scripts run in the background.
+One state system, by lightness and weight, never by hue alone:
+
+| State | Looks |
+| --- | --- |
+| at rest | secondary text, regular |
+| hover (clickable modules) | bright, on a soft box |
+| off / muted / do not disturb | dim |
+| needs a look | bright and bold |
+| critical | strongest ink, bold, underlined |
+| mic or screen in use | an inverted chip (solid pill, icons cut out) |
+
+The clock is the only bold thing at rest. Most modules show only when they
+matter: CPU and RAM only when high, the internet check only when you're not
+online. Modules react to events or poll rarely; no custom scripts run in the
+background.
 
 **Left:** workspace dots, then the tray.
 
 - Workspaces are assigned automatically, **3 per monitor, numbered left to
   right** (one monitor: 1-3; two: 1-3 | 4-6; three: 1-3 | 4-6 | 7-9). Plugging
   a monitor in or out re-assigns them; each bar shows its own monitor's three.
-- Dots: the active workspace is a big bright dot; workspaces with windows are
-  small filled dots; empty ones are hollow rings.
-- The tray shows app icons (Chrome, Slack, Solaar, ...) and hides when empty.
+- Dots: the active workspace is a bright pill (on another monitor's bar, the
+  workspace it shows is a softer pill); workspaces with windows are
+  filled dots; empty ones are faint rings; an urgent one is a dot with a line
+  under it.
+- The tray shows app icons (Chrome, Slack, Solaar, ...) and hides when empty;
+  an icon asking for attention is underlined.
 
-**Right:** grouped, with a faint pipe (`|`) between groups:
-media │ brightness, volume, mic │ network, internet │ battery │ clipboard │
-CPU, RAM │ settings gear (which also holds notifications and power).
+**Center:** the date, then the time, bigger and bold (`Tue 08 Dec  05:47 PM`).
+Hover for a calendar, today bold and underlined.
+
+**Right,** in groups: privacy, media │ CPU, RAM (only when high) │
+brightness, volume, mic │ Wi-Fi, Bluetooth, internet │ battery │ clipboard,
+settings gear (in the corner; it also holds notifications and power).
 
 | Module | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
-| Privacy | only while the mic or screen sharing is in use | — | — | — |
-| CPU / RAM | `20% 󰻠  32% 󰍛`; a value turns bright and bold above its warning level, and underlined when critical | system monitor (btop or htop) | — | — |
-| Media | `󰏤` / `󰐊` while something plays (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
-| Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer / wiremix) |
-| Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer / wiremix) |
-| Brightness | `60% 󰃟` (laptops only) | — | ±5% | — |
-| Network | Wi-Fi name + signal, or 󰈀 on Ethernet | Wi-Fi menu | — | network settings (nmtui) |
-| Bluetooth | `󰂯` on, `󰂲` off, `󰂱` connected (with the device's battery, e.g. `80% 󰂱`); hidden without Bluetooth (hover: connected devices) | Bluetooth manager | — | — |
-| Internet | `󰖟` online, else `limited` / `login` / `offline` (checked every 5 min) | re-check; opens the login page on captive portals | — | — |
-| Battery | laptops only: `76% 󰁿`, a bolt while charging, a plug on AC; bright and bold at 25%, underlined at 10%, with a notification at each (hover: time left, power draw, health) | — | — | — |
-| Clock | `24/11 10:59` | — | — | — (hover: calendar) |
+| Privacy | a solid chip, only while the mic or screen sharing is in use | — | — | — |
+| Media | `󰏤` while something plays, a dim `󰐊` when paused (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
+| CPU / RAM | hidden at normal load; `󰻠 90%` / `󰍛 85%` bright and bold above the warning level, underlined when critical | system monitor (btop or htop) | — | — |
+| Brightness | `󰃟 60%` (laptops only) | — | ±5% | — |
+| Volume | `󰕾 60%`, a dim `󰝟` when muted | mute | ±5% | mixer (pulsemixer / wiremix) |
+| Mic | `󰍬` (hover: level), a dim `󰍭` when muted | mute | ±5% | mixer (pulsemixer / wiremix) |
+| Network | Wi-Fi signal (hover: network name), or 󰈀 on Ethernet; dim when disconnected | Wi-Fi menu | — | network settings (nmtui) |
+| Bluetooth | `󰂯` on, a dim `󰂲` off, `󰂱` connected (with the device's battery, e.g. `󰂱 80%`); hidden without Bluetooth (hover: connected devices) | Bluetooth manager | — | — |
+| Internet | hidden while online; `limited` / `login` / `?` bold, `offline` underlined (checked every 5 min) | re-check; opens the login page on captive portals | — | — |
+| Battery | laptops only: `󰁿 76%`, a bolt while charging, a plug on AC; bright and bold at 25%, underlined at 10%, with a notification at each (hover: time left, power draw, health) | — | — | — |
+| Clock | `Tue 08 Dec  05:47 PM` | — | — | — (hover: calendar) |
 | Clipboard | `󰅌` | clipboard history | — | — |
-| Settings | `󰒓`, or the outline `󰢻` in do not disturb (same color: the shape tells) | settings menu (see Settings below) | — | do not disturb on / off (middle-click: power modal) |
+| Settings | `󰒓`, or a dim outline `󰢻` in do not disturb | settings menu (see Settings below) | — | do not disturb on / off (middle-click: power modal) |
 
 The Wi-Fi menu (`yonko-wifi`) lists nearby networks, strongest first: pick one
 to connect (a password is asked only for new secured networks), or disconnect,
@@ -613,7 +633,9 @@ yonko-theme apply       # re-generate after editing a palette or template
 ```
 
 All text and terminal colors are checked for contrast (4.5:1 or better), except
-deliberately faint placeholders and shell hints.
+deliberately faint placeholders and shell hints. Each palette also has a `dim`
+key: the faintest text that still reads 4.5:1 on the bar (`bar_bg`), used by
+Waybar for anything off, muted or empty.
 
 **One palette per theme is the single source of truth**
 (`hypr/.config/hypr/themes/`):

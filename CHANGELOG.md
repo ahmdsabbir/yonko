@@ -6,6 +6,32 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
+## 0.2.0 (2026-12-08)
+
+A calmer, readable bar. Changes what you see: CPU / RAM and the internet
+check only show when they need you, Wi-Fi and the mic are icons only.
+
+- **Bar redesign:** the bar is the darkest surface in dark themes and the
+  lightest in light, 32 px tall, with no `|` dividers: modules are grouped
+  by spacing alone (privacy and media, CPU/RAM, audio, network, battery,
+  then clipboard and the gear in the corner).
+- **Clock:** the date, then the time in larger bold text: the one bold
+  thing on the bar at rest. The calendar shows today bold and underlined.
+- **Less on screen:** icons come before values (`󰕾 48%`); Wi-Fi and the mic
+  show just an icon (name and level on hover); the internet check hides
+  while you're online; CPU and RAM show only when high.
+- **Workspaces** are drawn as shapes: a pill for the active one (a softer
+  pill for the one shown on each other monitor), dots for
+  ones with windows, rings for empty ones, a dot with a line for urgent.
+- **One state system:** dim for off, muted and do not disturb (the gear
+  dims too), bright and bold for warnings, underlined for critical,
+  a soft box on hover. Mic or screen sharing shows as a solid chip; a tray
+  icon asking for attention is underlined.
+- **Themes:** new palette key `dim` (the faintest text that reads 4.5:1 on
+  the bar); new `bar_bg` / `bar_border` in light, dark and nord. Nord's bar
+  is now a darker night shade, so its off, normal, bright and critical
+  text all read (4.9 / 7.6 / 9.0 / 5.5:1; critical was 3.6:1).
+
 ## 0.1.0 (2026-12-08)
 
 Monochrome themes, a single gear on the bar, vim keys. Changes how things

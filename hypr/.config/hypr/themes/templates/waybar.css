@@ -6,6 +6,7 @@
 @define-color overlay   #{{overlay}};
 @define-color border    #{{border}};
 @define-color muted     #{{muted}};
+@define-color dim       #{{dim}};
 @define-color subtext   #{{subtext}};
 @define-color text      #{{text}};
 @define-color accent    #{{accent}};

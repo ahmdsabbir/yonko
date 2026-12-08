@@ -4,52 +4,38 @@
     "layer": "top",
     "position": "top",
     // Edge-to-edge bar with its own background and a bottom line
-    // (style.css); 34px tall.
-    "height": 34,
-    "spacing": 4,
+    // (style.css); 32px tall. No dividers: modules are grouped by spacing
+    // alone (style.css: 12px within a group, 24px between groups).
+    "height": 32,
+    "spacing": 0,
 
     "modules-left": ["hyprland/workspaces", "tray"],
-    "modules-center": ["clock"],
-    "modules-right": ["privacy", "mpris", "group/audio", "group/net", "battery", "custom/clipboard", "group/resources", "custom/settings"],
+    "modules-center": ["clock#date", "clock"],
+    // Groups, left to right: short-lived (privacy, media) · CPU/RAM (only
+    // when hot) · audio · network · battery · actions (gear in the corner).
+    "modules-right": ["group/activity", "group/resources", "group/audio", "group/net", "battery", "group/actions"],
 
-    // Workspaces as dots (see style.css): filled = has windows, hollow = empty;
-    // the active one is bigger and bright.
+    // Workspaces as shapes drawn by style.css (the label is empty): hollow
+    // ring = empty, dot = has windows, pill = active, underlined = urgent.
     // Which workspaces appear comes from Hyprland's workspace rules
     // (modules/layouts.lua, hosts/<hostname>.lua), per monitor.
     "hyprland/workspaces": {
-        "format": "{icon}",
-        "format-icons": { "active": "󰝥", "empty": "󰝦", "default": "󰝥" },
+        "format": "",
         // Hyprland's Lua config uses hl.dsp.* dispatchers.
         "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
         "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
     },
 
-    // Media playing in the browser / any player (MPRIS). Hidden when nothing
-    // plays. click: play/pause · right-click: next · middle-click: previous.
-    "mpris": {
-        // Icon only; hover for the title.
-        "format": "{status_icon} <span alpha='25%'>|</span>",
-        "format-paused": "{status_icon} <span alpha='25%'>|</span>",
-        "format-stopped": "",
-        "status-icons": { "playing": "󰏤", "paused": "󰐊", "stopped": "󰓛" },
-        "tooltip-format": "{player}: {title}\n{artist}\nclick: play/pause · right-click: next · middle-click: previous"
+    // Related modules are grouped; style.css spaces the groups apart. A
+    // hidden module (or a whole hidden group) takes its space along.
+    "group/activity": {
+        "orientation": "inherit",
+        "modules": ["privacy", "mpris"]
     },
-
-    // Privacy: appears only while the mic or screen sharing is in use.
-    "privacy": {
-        "icon-size": 14,
-        "icon-spacing": 6,
-        "transition-duration": 200,
-        "modules": [
-            { "type": "screenshare", "tooltip": true, "tooltip-icon-size": 20 },
-            { "type": "audio-in",    "tooltip": true, "tooltip-icon-size": 20 }
-        ]
+    "group/resources": {
+        "orientation": "inherit",
+        "modules": ["cpu", "memory"]
     },
-
-    // Related modules are grouped. A faint pipe divider (25% opacity, so it
-    // follows the theme) ends the last module of each group, so a hidden
-    // group takes its dot along. Audio starts with brightness (laptops only)
-    // so the always-shown mic carries the dot.
     "group/audio": {
         "orientation": "inherit",
         "modules": ["custom/brightness", "pulseaudio", "pulseaudio#mic"]
@@ -58,29 +44,51 @@
         "orientation": "inherit",
         "modules": ["network", "bluetooth", "custom/internet"]
     },
-
-    // CPU + RAM side by side as one group (#resources in style.css).
-    "group/resources": {
+    "group/actions": {
         "orientation": "inherit",
-        "modules": ["cpu", "memory"]
+        "modules": ["custom/clipboard", "custom/settings"]
     },
 
-    // CPU / RAM: always shown; a value turns bright when high, red when critical.
-    // Reading /proc every few seconds costs microseconds; no extra process.
+    // Media playing in the browser / any player (MPRIS). Hidden when nothing
+    // plays. click: play/pause · right-click: next · middle-click: previous.
+    "mpris": {
+        // Icon only; hover for the title.
+        "format": "{status_icon}",
+        "format-paused": "{status_icon}",
+        "format-stopped": "",
+        "status-icons": { "playing": "󰏤", "paused": "󰐊", "stopped": "󰓛" },
+        "tooltip-format": "{player}: {title}\n{artist}\nclick: play/pause · right-click: next · middle-click: previous"
+    },
+
+    // Privacy: appears only while the mic or screen sharing is in use, as a
+    // solid chip (style.css).
+    "privacy": {
+        "icon-size": 14,
+        "icon-spacing": 4,
+        "transition-duration": 200,
+        "modules": [
+            { "type": "screenshare", "tooltip": true, "tooltip-icon-size": 20 },
+            { "type": "audio-in",    "tooltip": true, "tooltip-icon-size": 20 }
+        ]
+    },
+
+    // CPU / RAM: hidden at normal load; shown (bright and bold) above the
+    // warning level, underlined when critical. Reading /proc every few
+    // seconds costs microseconds; no extra process.
     "cpu": {
         "interval": 5,
-        "format": "{usage}% 󰻠",
-        "format-warning": "{usage}% 󰻠",
-        "format-critical": "{usage}% 󰻠",
+        "format": "",
+        "format-warning": "󰻠 {usage}%",
+        "format-critical": "󰻠 {usage}%",
         "states": { "warning": 85, "critical": 95 },
         "tooltip-format": "CPU {usage}% · load {load} · click: system monitor",
         "on-click": "$HOME/.local/bin/yonko-monitor"
     },
     "memory": {
         "interval": 15,
-        "format": "{percentage}% 󰍛 <span alpha='25%'>|</span>",
-        "format-warning": "{percentage}% 󰍛 <span alpha='25%'>|</span>",
-        "format-critical": "{percentage}% 󰍛 <span alpha='25%'>|</span>",
+        "format": "",
+        "format-warning": "󰍛 {percentage}%",
+        "format-critical": "󰍛 {percentage}%",
         "states": { "warning": 80, "critical": 92 },
         "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB · swap {swapUsed:0.1f} GiB · click: system monitor",
         "on-click": "$HOME/.local/bin/yonko-monitor"
@@ -96,7 +104,7 @@
 
     // Speakers: scroll = volume, click = mute, right-click = mixer.
     "pulseaudio": {
-        "format": "{volume}% {icon}",
+        "format": "{icon} {volume}%",
         "format-muted": "󰝟",
         "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
@@ -106,16 +114,17 @@
         "tooltip-format": "{desc} · scroll: volume · click: mute · right-click: mixer"
     },
 
-    // Microphone: same controls, for the default input.
+    // Microphone: same controls, for the default input. Icon only; the
+    // level is in the tooltip.
     "pulseaudio#mic": {
-        "format": "{format_source} <span alpha='25%'>|</span>",
-        "format-source": "{volume}% 󰍬",
+        "format": "{format_source}",
+        "format-source": "󰍬",
         "format-source-muted": "󰍭",
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
         "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%+",
         "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-",
         "on-click-right": "$HOME/.local/bin/yonko-mixer",
-        "tooltip-format": "{source_desc} · scroll: volume · click: mute · right-click: mixer"
+        "tooltip-format": "{source_desc} · {source_volume}% · scroll: volume · click: mute · right-click: mixer"
     },
 
     // Screen brightness (laptops; hidden without a backlight, e.g. desktops).
@@ -130,15 +139,15 @@
         "on-scroll-down": "$HOME/.local/bin/yonko-brightness down"
     },
 
-    // Network: Wi-Fi name + signal. Click = Wi-Fi menu (connect/disconnect),
-    // right-click = full network settings (nmtui).
+    // Network: Wi-Fi signal icon (hover: name, signal, address). Click =
+    // Wi-Fi menu (connect/disconnect), right-click = full network settings
+    // (nmtui).
     "network": {
         "interval": 30,
-        "format-wifi": "{essid} {icon}",
+        "format-wifi": "{icon}",
         "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
         "format-ethernet": "󰈀",
         "format-disconnected": "󰖪",
-        "max-length": 28,
         "tooltip-format-wifi": "{essid} · {signalStrength}% · {ipaddr}\nclick: Wi-Fi menu · right-click: settings",
         "tooltip-format-ethernet": "{ifname} · {ipaddr}\nclick: Wi-Fi menu · right-click: settings",
         "tooltip-format-disconnected": "Disconnected\nclick: Wi-Fi menu · right-click: settings",
@@ -156,7 +165,7 @@
         "format-disabled": "󰂲",
         "format-no-controller": "",
         "format-connected": "󰂱",
-        "format-connected-battery": "{device_battery_percentage}% 󰂱",
+        "format-connected-battery": "󰂱 {device_battery_percentage}%",
         "tooltip-format": "Bluetooth: {status} · click: Bluetooth manager",
         "tooltip-format-off": "Bluetooth off · click: Bluetooth manager",
         "tooltip-format-connected": "{device_enumerate}\nclick: Bluetooth manager",
@@ -167,12 +176,12 @@
 
     // Internet reachability (not just the link): NetworkManager's own
     // connectivity state, read every 5 min (no extra network traffic).
-    // Click: check now (opens the login page on a captive portal).
+    // Hidden while online; shows when limited, behind a login page, offline
+    // or unknown. Click: check now (opens the login page on a captive portal).
     // Refresh from scripts: pkill -RTMIN+8 waybar
     "custom/internet": {
         "exec": "$HOME/.local/bin/yonko-internet",
         "return-type": "json",
-        "format": "{} <span alpha='25%'>|</span>",
         "interval": 300,
         "signal": 8,
         "on-click": "$HOME/.local/bin/yonko-internet --open",
@@ -187,9 +196,9 @@
     // battery health. Two batteries (some ThinkPads) count as one.
     "battery": {
         "interval": 30,
-        "format": "{capacity}% {icon} <span alpha='25%'>|</span>",
-        "format-plugged": "{capacity}% 󰚥 <span alpha='25%'>|</span>",
-        "format-full": "{capacity}% 󰁹 <span alpha='25%'>|</span>",
+        "format": "{icon} {capacity}%",
+        "format-plugged": "󰚥 {capacity}%",
+        "format-full": "󰁹 {capacity}%",
         "format-icons": {
             "default":  ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
             "charging": ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
@@ -205,28 +214,43 @@
         }
     },
 
+    // Clock, the bar's focal point: the date in secondary text, then the
+    // time, larger and bold (style.css). Two modules so each takes its color
+    // from the theme (Pango markup can't use theme colors). Hover: calendar,
+    // today bold and underlined, weekdays fainter.
+    "clock#date": {
+        "interval": 60,
+        "format": "{:%a %d %b}",
+        "tooltip-format": "<tt>{calendar}</tt>",
+        "calendar": {
+            "mode": "month", "weeks-pos": "",
+            "format": { "today": "<b><u>{}</u></b>", "weekdays": "<span fgalpha='75%'>{}</span>" }
+        }
+    },
     "clock": {
         "interval": 60,
-        "format": "{:%a, %d %b · %I:%M %p}",
+        "format": "{:%I:%M %p}",
         "tooltip-format": "<tt>{calendar}</tt>",
-        "calendar": { "mode": "month", "weeks-pos": "" }
+        "calendar": {
+            "mode": "month", "weeks-pos": "",
+            "format": { "today": "<b><u>{}</u></b>", "weekdays": "<span fgalpha='75%'>{}</span>" }
+        }
     },
 
     // Clipboard history (cliphist): click to open it in rofi.
     // Static icon: nothing runs until you click.
     "custom/clipboard": {
-        "format": "󰅌 <span alpha='25%'>|</span>",
+        "format": "󰅌",
         "tooltip": true,
         "tooltip-format": "Clipboard history · click to open (SUPER+SHIFT+V)\nIn the list: Enter copies · Shift+Delete removes",
         "on-click": "$HOME/.local/bin/yonko-clipboard"
     },
 
     // Settings gear, last on the right. It also carries notifications and
-    // power: the shape shows do-not-disturb (solid 󰒓 = notifications on,
-    // outline 󰢻 = do not disturb; same color). click: settings menu
-    // (yonko-settings) · right-click: do not disturb · middle-click: power
-    // modal. Text from yonko-notify gear, refreshed on demand (signal 9,
-    // sent by yonko-notify dnd) and after clicks; no polling.
+    // power: solid 󰒓 = notifications on, a dim outline 󰢻 = do not disturb.
+    // click: settings menu (yonko-settings) · right-click: do not disturb ·
+    // middle-click: power modal. Text from yonko-notify gear, refreshed on
+    // demand (signal 9, sent by yonko-notify dnd) and after clicks; no polling.
     "custom/settings": {
         "exec": "$HOME/.local/bin/yonko-notify gear",
         "return-type": "json",

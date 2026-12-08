@@ -120,5 +120,5 @@ if   (( pct < 34 )); then icon=$'\U000f00de'
 elif (( pct < 67 )); then icon=$'\U000f00df'
 else                      icon=$'\U000f00e0'
 fi
-printf '{"text": "%s%% %s", "tooltip": "Brightness %s%% · scroll: adjust", "percentage": %s}\n' \
-    "$pct" "$icon" "$pct" "$pct"
+printf '{"text": "%s %s%%", "tooltip": "Brightness %s%% · scroll: adjust", "percentage": %s}\n' \
+    "$icon" "$pct" "$pct" "$pct"

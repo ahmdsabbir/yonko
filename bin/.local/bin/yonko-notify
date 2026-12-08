@@ -23,8 +23,8 @@ esac
 
 refresh_bar() { pkill -RTMIN+9 -x waybar 2>/dev/null || true; }
 
-# The settings gear: solid 󰒓, outline 󰢻 in do-not-disturb. Same color either
-# way (style.css), the shape tells. Without a notification app: solid, no DND line.
+# The settings gear: solid 󰒓, outline 󰢻 in do-not-disturb (also dimmed by
+# style.css through the dnd class). Without a notification app: solid, no DND line.
 gear() {  # on | dnd | none
     local state="Settings · notifications on" right="right-click: do not disturb" icon="󰒓" class="normal"
     case "$1" in
