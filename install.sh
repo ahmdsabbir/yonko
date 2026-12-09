@@ -48,6 +48,7 @@ STATE_LOG="$STATE_DIR/changes.log"
 APPS_FILE="$STATE_DIR/apps"       # app per job (read by modules/apps.lua, yonko-app)
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 USER_LUA="$CONFIG/hypr/user.lua"
+GIT_XDG_CONFIG="$CONFIG/git/config"   # git's own XDG config, read before ~/.gitconfig
 
 HYPRLAND_MIN=0.55   # first release with the Lua config
 HYPRLAND_TESTED=0.57
@@ -1565,6 +1566,34 @@ create_user_lua() {
     log "Created ${USER_LUA/#$HOME/\~} for your own settings."
 }
 
+# git colors for the monochrome terminal (staged / not staged / untracked by
+# shade and type style): a git config that includes themes/git-colors.gitconfig.
+# Only if you have no ~/.config/git/config: git reads it before ~/.gitconfig,
+# so your own settings still win. Removed by uninstall unless you edit it.
+GIT_CONFIG_CONTENT='# Created by yonko'"'"'s install.sh: git colors that suit the monochrome
+# terminal (see the included file). Delete this file to get git'"'"'s own colors
+# back; settings in ~/.gitconfig override these.
+[include]
+	path = ~/.config/hypr/themes/git-colors.gitconfig
+'
+
+create_git_config() {
+    [[ " ${STOW_PACKAGES[*]} " == *" hypr "* ]] || return 0
+    [[ -e "$GIT_XDG_CONFIG" || -L "$GIT_XDG_CONFIG" ]] && return 0
+    if (( DRY_RUN )); then
+        printf '   [dry-run] create %s\n' "$GIT_XDG_CONFIG"
+        return 0
+    fi
+    local dir="${GIT_XDG_CONFIG%/*}"
+    if [[ ! -d "$dir" ]]; then
+        mkdir -p "$dir"
+        record mkdir "$dir"
+    fi
+    printf '%s' "$GIT_CONFIG_CONTENT" > "$GIT_XDG_CONFIG"
+    record userfile "$GIT_XDG_CONFIG" "$(sha256sum "$GIT_XDG_CONFIG" | cut -d' ' -f1)"
+    log "Created ${GIT_XDG_CONFIG/#$HOME/\~} (git colors for the monochrome terminal)."
+}
+
 # Render the active theme's colors for kitty, Waybar, rofi, hyprlock, mako and
 # GTK (files the linked configs include). Uses the repo copy of the themes, so
 # it works on the first install too.
@@ -1638,6 +1667,8 @@ show_plan() {
     (( BT_SERVICE_PLANNED )) && section "Turn on (turned off again by ./uninstall.sh):" "the Bluetooth service"
     [[ " ${STOW_PACKAGES[*]} " == *" hypr "* && ! -e "$USER_LUA" ]] \
         && section "Create:" "${USER_LUA/#$HOME/\~} (your own settings; never overwritten)"
+    [[ " ${STOW_PACKAGES[*]} " == *" hypr "* && ! -e "$GIT_XDG_CONFIG" ]] \
+        && section "Create:" "${GIT_XDG_CONFIG/#$HOME/\~} (git colors that suit the monochrome terminal; yours wins)"
     echo
 
     changes=$(( ${#INSTALL[@]} + ${#SWITCH_OFF[@]} + ${#REMOVE_PKGS[@]} + ${#backups[@]} + ${#UNSTOW[@]} + BT_SERVICE_PLANNED ))
@@ -1759,6 +1790,7 @@ install_bluetui
 enable_bt_service
 link_dotfiles
 create_user_lua
+create_git_config
 write_apps_file
 switch_off_yours
 uninstall_yours

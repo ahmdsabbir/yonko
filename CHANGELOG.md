@@ -6,6 +6,13 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
+## 0.2.2 (2026-12-09)
+
+- **git colors in shades:** `git status` tells staged (soft grey), not
+  staged (strongest ink, bold), untracked (italic) and conflicts (inverted)
+  apart; diffs show added lines bold, removed lines italic. Set up as
+  `~/.config/git/config` only if you have none; your `~/.gitconfig` wins.
+
 ## 0.2.1 (2026-12-08)
 
 - **Launcher:** each app shows its own one-line description (from its

@@ -639,6 +639,15 @@ deliberately faint placeholders and shell hints. Each palette also has a `dim`
 key: the faintest text that still reads 4.5:1 on the bar (`bar_bg`), used by
 Waybar for anything off, muted or empty.
 
+**git in the terminal:** with greys for "colors", git's states are told apart
+by shade and type style. In `git status`: staged files in a soft grey, files
+not staged in the strongest ink and **bold**, untracked files *italic*,
+conflicts inverted. In diffs, added lines are soft and bold, removed lines
+strong and italic. `install.sh` sets this up as `~/.config/git/config` (an
+include of `themes/git-colors.gitconfig`), only if you have no such file; git
+reads it before `~/.gitconfig`, so your own color settings still win. Delete
+the file to get git's own colors back.
+
 **One palette per theme is the single source of truth**
 (`hypr/.config/hypr/themes/`):
 
@@ -648,6 +657,7 @@ Waybar for anything off, muted or empty.
 | `<name>.lua` | look: gaps, rounding, blur, dim |
 | `templates/*` | per-app color files with `{{key}}` slots |
 | `light.kitty-extra` | light-only 256-color fixes for kitty |
+| `git-colors.gitconfig` | git colors for the grey terminal (below) |
 
 Hyprland reads the palette directly. For everything else `yonko-theme` renders
 the templates into the apps' config folders (outside the repo), which their

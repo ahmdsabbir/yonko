@@ -1,0 +1,37 @@
+# git colors for yonko's monochrome terminal. Included from
+# ~/.config/git/config (created by install.sh if you had none), which git reads
+# before ~/.gitconfig: anything you set there wins.
+#
+# The terminal's "colors" are greys (themes/*.colors, c0-c15), so state is
+# told apart by lightness AND type style, never hue alone:
+#   staged      soft grey (green)
+#   not staged  the strongest ink, bold (red)
+#   untracked   normal text, italic
+#   conflicts   inverted: the loudest thing on screen
+# In diffs: added lines soft grey and bold, removed lines strongest ink and
+# italic, context plain. Works in every theme (nord keeps its hues).
+
+[color "status"]
+	header    = normal
+	branch    = bold
+	nobranch  = red bold
+	added     = green
+	updated   = green
+	changed   = red bold
+	untracked = normal italic
+	unmerged  = red bold reverse
+
+[color "diff"]
+	meta       = bold
+	frag       = italic
+	func       = italic
+	context    = normal
+	old        = red italic
+	new        = green bold
+	whitespace = reverse
+
+[color "branch"]
+	current  = bold
+	local    = normal
+	remote   = green
+	upstream = green italic
