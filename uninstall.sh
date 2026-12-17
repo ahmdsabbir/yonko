@@ -469,6 +469,9 @@ finish_log() {
         rm -f "$STATE_DIR/editor" "$STATE_DIR/monitor" "$STATE_DIR/apps" "$STATE_DIR/login" "$STATE_DIR/displays.json" \
             "$STATE_DIR/wallpaper" "$STATE_DIR/wallpaper-current" "$STATE_DIR/hyprpaper.conf" \
             "$STATE_DIR/dim-screens"
+        rmdir "$STATE_DIR/clipboard-pins" 2>/dev/null || true   # only if empty
+        [[ -d "$STATE_DIR/clipboard-pins" ]] \
+            && log "Kept your pinned clipboard entries: ${STATE_DIR/#$HOME/\~}/clipboard-pins (delete it if you don't need them)."
         rmdir "$STATE_DIR" 2>/dev/null || true
     else
         # Keep only the package lines so a later run can still finish the job.

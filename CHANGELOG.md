@@ -6,6 +6,12 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
+## 0.2.3 (2026-12-17)
+
+- **Clipboard history:** pin entries with Alt + P. Pinned ones come first,
+  never expire and survive `--clear`. Plain Delete now removes an entry
+  (Shift + Delete still works), and the list stays where you were.
+
 ## 0.2.2 (2026-12-09)
 
 - **git colors in shades:** `git status` tells staged (soft grey), not

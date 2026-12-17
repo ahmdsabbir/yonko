@@ -1,48 +1,119 @@
 #!/usr/bin/env bash
-# Clipboard history: pick a previous copy in rofi and copy it again.
+# Clipboard history: pick a previous copy in rofi and copy it again, pin the
+# ones to keep, delete the ones you don't want.
 #
 # Usage: yonko-clipboard          open the history (SUPER+SHIFT+V, Waybar 󰅌)
-#        yonko-clipboard --clear  wipe the history
+#        yonko-clipboard --clear  wipe the history (pinned entries stay)
 #
-# In the menu:  Enter = copy it again · Shift+Delete = remove it from history
-#               (the list reopens, so you can remove several) · Esc = close
+# In the menu:  Enter = copy it again · Alt+P = pin / unpin · Delete (or
+#               Shift+Delete) = remove it · Esc = close. The list reopens
+#               after a pin or delete, so you can do several.
+#
+# Pinned entries (󰐃) come first and never expire. Delete on one only unpins
+# it, back into the history; delete it again there to remove it.
 #
 # History is recorded by `wl-paste --watch cliphist store` (started in
-# Hyprland's autostart). Needs cliphist and wl-clipboard.
+# Hyprland's autostart), which keeps the last 750. cliphist has no pins, so
+# they are kept here, unencrypted like the history and readable only by you:
+# ~/.local/state/yonko/clipboard-pins. Needs cliphist and wl-clipboard.
 
 set -uo pipefail
+umask 077
+
+PINS="${XDG_STATE_HOME:-$HOME/.local/state}/yonko/clipboard-pins"   # <id> = content, <id>.preview = its row
 
 for cmd in cliphist wl-copy; do
     command -v "$cmd" >/dev/null || { echo "$cmd is not installed (see distros/*.txt in the yonko repo)" >&2; exit 1; }
 done
 
-if [[ "${1:-}" == "--clear" ]]; then
-    cliphist wipe
-    exit 0
-fi
+case "${1:-}" in
+    "")      ;;
+    --clear) cliphist wipe; exit ;;
+    *)       echo "Usage: yonko-clipboard [--clear]" >&2; exit 2 ;;
+esac
 
+# Fill ROWS (what rofi shows) and REFS (what each row is: "pin <id>" or
+# "hist <cliphist line>"), pinned first, newest first.
+load() {
+    ROWS=(); REFS=()
+    local f id line text mark=""
+    local -a pins=()
+    local -A pinned=()   # preview -> ids of the pins that show it
+    for f in "$PINS"/*.preview; do
+        [[ -f "$f" && -f "${f%.preview}" ]] && pins=("$f" "${pins[@]}")
+    done
+    for f in "${pins[@]}"; do
+        id="${f##*/}"; id="${id%.preview}"
+        text="$(<"$f")"
+        ROWS+=("󰐃  $text"); REFS+=("pin $id")
+        pinned["x$text"]+=" $id"
+    done
+    (( ${#pins[@]} )) && mark="   "
+    while IFS= read -r line; do
+        text="${line#*$'\t'}"
+        # Copying a pinned entry records it again: don't show it twice. Only
+        # rows that look the same are compared in full.
+        for id in ${pinned["x$text"]:-}; do
+            cmp -s "$PINS/$id" <(printf '%s' "$line" | cliphist decode) && continue 2
+        done
+        ROWS+=("$mark$text"); REFS+=("hist $line")
+    done < <(cliphist list)
+}
+
+content() {  # $1 = ref
+    case "$1" in
+        pin\ *)  cat "$PINS/${1#pin }" ;;
+        hist\ *) printf '%s' "${1#hist }" | cliphist decode ;;
+    esac
+}
+
+# Each of these removes the old copy only once the new one is saved.
+pin() {  # $1 = cliphist line
+    local id; id="$(date +%s%N)"
+    mkdir -p "$PINS" \
+        && printf '%s' "$1" | cliphist decode > "$PINS/$id" && [[ -s "$PINS/$id" ]] \
+        && printf '%s\n' "${1#*$'\t'}" > "$PINS/$id.preview" \
+        || { rm -f "$PINS/$id" "$PINS/$id.preview"; return 1; }
+    printf '%s\n' "$1" | cliphist delete
+}
+
+unpin() {  # $1 = pin id
+    cliphist store < "$PINS/$1" && rm -f "$PINS/$1" "$PINS/$1.preview"
+}
+
+row=0
 while :; do
-    entries="$(cliphist list)"
-    hint="Enter: copy · Shift+Delete: remove from history"
-    [[ -z "$entries" ]] && hint="Clipboard history is empty"
+    load
+    hint="Enter: copy · Alt+P: pin / unpin · Delete: remove"
+    (( ${#ROWS[@]} )) || hint="Clipboard history is empty"
+    (( row >= ${#ROWS[@]} )) && row=$(( ${#ROWS[@]} ? ${#ROWS[@]} - 1 : 0 ))
 
-    # cliphist lines are "<id>\t<preview>": show only the preview column, but
-    # return the whole line so decode/delete get the exact entry.
-    # Shift+Delete is rofi's own "delete entry" key: free it, bind it to custom-1.
-    choice="$(printf '%s' "$entries" | rofi -dmenu -i -p clipboard -no-show-icons \
-        -display-columns 2 -display-column-separator $'\t' \
-        -kb-delete-entry "" -kb-custom-1 "shift+Delete" \
+    # rofi returns the row number. Delete is rofi's "remove next character"
+    # and Shift+Delete its own "delete entry": free both for custom-1.
+    choice="$( { (( ${#ROWS[@]} )) && printf '%s\n' "${ROWS[@]}"; } | rofi -dmenu -i -p clipboard -no-show-icons \
+        -format i -no-custom -selected-row "$row" \
+        -kb-remove-char-forward "Control+d" -kb-delete-entry "" \
+        -kb-custom-1 "Delete,Shift+Delete" -kb-custom-2 "Alt+p" \
         -mesg "$hint" \
         -theme-str 'entry { placeholder: "Search clipboard history"; } element { children: [ element-text ]; padding: 10px 14px; }')"
     status=$?
+    [[ "$choice" =~ ^[0-9]+$ ]] && ref="${REFS[$choice]:-}" || ref=""
 
     case "$status" in
         0)  # Enter: copy it again
-            [[ -n "$choice" ]] && printf '%s' "$choice" | cliphist decode | wl-copy
+            [[ -n "$ref" ]] && content "$ref" | wl-copy
             exit 0 ;;
-        10) # Shift+Delete: remove, then show the list again
-            [[ -n "$choice" ]] && printf '%s\n' "$choice" | cliphist delete
-            ;;
+        10) # Delete: remove from the history, or unpin
+            case "$ref" in
+                pin\ *)  unpin "${ref#pin }" ;;
+                hist\ *) printf '%s\n' "${ref#hist }" | cliphist delete ;;
+            esac ;;
+        11) # Alt+P: pin or unpin
+            case "$ref" in
+                pin\ *)  unpin "${ref#pin }" ;;
+                hist\ *) pin "${ref#hist }" ;;
+            esac ;;
         *)  exit 0 ;;  # Esc
     esac
+    [[ -n "$ref" ]] && row="$choice"
 done

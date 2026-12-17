@@ -447,8 +447,11 @@ a lightly blurred and darkened backdrop. It runs only while open.
 - **Window switcher** (SUPER + Tab, `yonko-windows`): every window, most recent
   first.
 - **Clipboard history** (SUPER + SHIFT + V or the Waybar icon,
-  `yonko-clipboard`): Enter copies again, Shift + Delete removes an entry,
-  `yonko-clipboard --clear` wipes it all.
+  `yonko-clipboard`): Enter copies again, Alt + P pins or unpins, Delete
+  removes an entry. Pinned entries come first, never expire and survive
+  `yonko-clipboard --clear`, which wipes the rest; Delete on one only unpins
+  it. Like the history, they're stored unencrypted
+  (`~/.local/state/yonko/clipboard-pins`, readable only by you).
 - **File search** (SUPER + F, `yonko-files`): fuzzy-find any file or folder
   under `~` (skips hidden files, gitignored output and `node_modules`).
   Enter opens it, Alt + Enter shows it in its folder, Shift + Enter copies the
@@ -753,7 +756,7 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `yonko-wallpaper` | optional wallpapers with hyprpaper: `next`, `prev`, `set FILE`, `on`, `off` |
 | `yonko-power` | power modal (`menu`), or `lock` / `logout` / `reboot` / `shutdown` (`--yes` skips confirming) |
 | `yonko-screenshot` | screenshots (area, screen, window, all, menu) and `text` (OCR) |
-| `yonko-clipboard` | clipboard history menu |
+| `yonko-clipboard` | clipboard history menu: copy, pin, delete (`--clear` wipes all but pins) |
 | `yonko-files` | file search menu |
 | `yonko-calc` | calculator menu |
 | `yonko-windows` | window switcher |
