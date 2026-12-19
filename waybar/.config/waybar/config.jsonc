@@ -114,17 +114,17 @@
         "tooltip-format": "{desc} · scroll: volume · click: mute · right-click: mixer"
     },
 
-    // Microphone: same controls, for the default input. Icon only; the
-    // level is in the tooltip.
+    // Microphone: same controls, for the default input. Shown like the
+    // speaker: icon and level, icon only while muted.
     "pulseaudio#mic": {
         "format": "{format_source}",
-        "format-source": "󰍬",
+        "format-source": "󰍬 {volume}%",
         "format-source-muted": "󰍭",
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
         "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%+",
         "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-",
         "on-click-right": "$HOME/.local/bin/yonko-mixer",
-        "tooltip-format": "{source_desc} · {source_volume}% · scroll: volume · click: mute · right-click: mixer"
+        "tooltip-format": "{source_desc} · scroll: volume · click: mute · right-click: mixer"
     },
 
     // Screen brightness (laptops; hidden without a backlight, e.g. desktops).

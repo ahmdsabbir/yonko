@@ -409,7 +409,7 @@ settings gear (in the corner; it also holds notifications and power).
 | CPU / RAM | hidden at normal load; `󰻠 90%` / `󰍛 85%` bright and bold above the warning level, underlined when critical | system monitor (btop or htop) | — | — |
 | Brightness | `󰃟 60%` (laptops only) | — | ±5% | — |
 | Volume | `󰕾 60%`, a dim `󰝟` when muted | mute | ±5% | mixer (pulsemixer / wiremix) |
-| Mic | `󰍬` (hover: level), a dim `󰍭` when muted | mute | ±5% | mixer (pulsemixer / wiremix) |
+| Mic | `󰍬 60%`, a dim `󰍭` when muted | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Network | Wi-Fi signal (hover: network name), or 󰈀 on Ethernet; dim when disconnected | Wi-Fi menu | — | network settings (nmtui) |
 | Bluetooth | `󰂯` on, a dim `󰂲` off, `󰂱` connected (with the device's battery, e.g. `󰂱 80%`); hidden without Bluetooth (hover: connected devices) | Bluetooth manager | — | — |
 | Internet | hidden while online; `limited` / `login` / `?` bold, `offline` underlined (checked every 5 min) | re-check; opens the login page on captive portals | — | — |

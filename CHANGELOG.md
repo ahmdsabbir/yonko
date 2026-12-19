@@ -6,6 +6,11 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
+## Unreleased
+
+- **Mic level is back on the bar** (`󰍬 60%`), like the speaker; icon only
+  while muted.
+
 ## 0.2.4 (2026-12-19)
 
 - **Fix:** switching the theme from Settings (the Waybar gear) now also
