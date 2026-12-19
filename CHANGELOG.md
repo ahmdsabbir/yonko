@@ -6,6 +6,13 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
+## 0.2.4 (2026-12-19)
+
+- **Fix:** switching the theme from Settings (the Waybar gear) now also
+  switches open terminals and notifications. Settings ran as Waybar's
+  child, and reloading Waybar could stop the switch partway; Settings'
+  helpers now run on their own, and `yonko-reload` reloads Waybar last.
+
 ## 0.2.3 (2026-12-17)
 
 - **Clipboard history:** pin entries with Alt + P. Pinned ones come first,

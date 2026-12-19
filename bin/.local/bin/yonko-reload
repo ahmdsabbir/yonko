@@ -10,9 +10,10 @@
 # Steps:
 #   1. Verify the Hyprland config; stop here if it has errors.
 #   2. Reload Hyprland and report errors from the running session.
-#   3. Signal Waybar (USR2) and kitty (USR1), and reload mako, if running.
+#   3. Signal kitty (USR1) and reload mako, if running.
 #      (rofi needs nothing: it reads its config every time it opens.)
 #   4. Restart hypridle, if it's running.
+#   5. Signal Waybar (USR2), last.
 #
 # Exit status: 0 on success, 1 if the Hyprland config has errors.
 
@@ -84,13 +85,7 @@ else
     skip "Hyprland: not in a Hyprland session"
 fi
 
-# --- 3. Waybar, kitty -------------------------------------------------------
-
-if pkill -USR2 -x waybar 2>/dev/null; then
-    ok "Waybar reloaded"
-else
-    skip "Waybar: not running"
-fi
+# --- 3. kitty, mako ---------------------------------------------------------
 
 if pkill -USR1 -x kitty 2>/dev/null; then
     ok "kitty reloaded"
@@ -113,6 +108,16 @@ elif pgrep -x hypridle >/dev/null; then
     setsid -f hypridle >/dev/null 2>&1 && ok "hypridle restarted"
 else
     skip "hypridle: not running"
+fi
+
+# --- 5. Waybar, last ---------------------------------------------------------
+# Last: a script started from Waybar (e.g. Settings from the gear) can stop
+# with it, so everything else is done first.
+
+if pkill -USR2 -x waybar 2>/dev/null; then
+    ok "Waybar reloaded"
+else
+    skip "Waybar: not running"
 fi
 
 notify "Config reloaded" "Hyprland, Waybar, kitty and hypridle are up to date."

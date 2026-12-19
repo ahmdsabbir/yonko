@@ -105,7 +105,11 @@ def sh(*args, **kw):
 
 
 def quiet(*args):
-    subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """Run a helper and wait for it. In its own session, so it finishes even
+    if this menu is stopped: opened from the Waybar gear, the menu is
+    Waybar's child, and a theme switch restarts Waybar."""
+    subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   stdin=subprocess.DEVNULL, start_new_session=True)
 
 
 def start(cmd):
