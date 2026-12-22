@@ -6,10 +6,15 @@ Notable changes to yonko, newest first. Versions follow
 without changing what you have. The version is in [`VERSION`](VERSION);
 `yonko-update` shows it when it changes.
 
-## Unreleased
+## 0.3.0 (2026-12-22)
+
+More on the bar again: CPU, RAM and the mic level always show, plus the CPU
+temperature.
 
 - **Mic level is back on the bar** (`󰍬 60%`), like the speaker; icon only
   while muted.
+- **CPU and RAM always show** again, now with the **CPU temperature**
+  (`󰔏 55°`, Intel or AMD): bold from 80°, underlined from 90°.
 
 ## 0.2.4 (2026-12-19)
 

@@ -378,9 +378,8 @@ One state system, by lightness and weight, never by hue alone:
 | critical | strongest ink, bold, underlined |
 | mic or screen in use | an inverted chip (solid pill, icons cut out) |
 
-The clock is the only bold thing at rest. Most modules show only when they
-matter: CPU and RAM only when high, the internet check only when you're not
-online. Modules react to events or poll rarely; no custom scripts run in the
+The clock is the only bold thing at rest. Some modules show only when they
+matter: the internet check only when you're not online. Modules react to events or poll rarely; no custom scripts run in the
 background.
 
 **Left:** workspace dots, then the tray.
@@ -398,7 +397,7 @@ background.
 **Center:** the date, then the time, bigger and bold (`Tue 08 Dec  05:47 PM`).
 Hover for a calendar, today bold and underlined.
 
-**Right,** in groups: privacy, media │ CPU, RAM (only when high) │
+**Right,** in groups: privacy, media │ CPU, RAM, CPU temperature │
 brightness, volume, mic │ Wi-Fi, Bluetooth, internet │ battery │ clipboard,
 settings gear (in the corner; it also holds notifications and power).
 
@@ -406,7 +405,8 @@ settings gear (in the corner; it also holds notifications and power).
 | --- | --- | --- | --- | --- |
 | Privacy | a solid chip, only while the mic or screen sharing is in use | — | — | — |
 | Media | `󰏤` while something plays, a dim `󰐊` when paused (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
-| CPU / RAM | hidden at normal load; `󰻠 90%` / `󰍛 85%` bright and bold above the warning level, underlined when critical | system monitor (btop or htop) | — | — |
+| CPU / RAM | `󰻠 41%` / `󰍛 79%`; bright and bold above the warning level (85% / 80%), underlined when critical (95% / 92%) | system monitor (btop or htop) | — | — |
+| CPU temperature | `󰔏 55°` (Intel or AMD package sensor); bright and bold from 80°, underlined from 90° | system monitor | — | — |
 | Brightness | `󰃟 60%` (laptops only) | — | ±5% | — |
 | Volume | `󰕾 60%`, a dim `󰝟` when muted | mute | ±5% | mixer (pulsemixer / wiremix) |
 | Mic | `󰍬 60%`, a dim `󰍭` when muted | mute | ±5% | mixer (pulsemixer / wiremix) |

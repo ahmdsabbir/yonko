@@ -11,8 +11,8 @@
 
     "modules-left": ["hyprland/workspaces", "tray"],
     "modules-center": ["clock#date", "clock"],
-    // Groups, left to right: short-lived (privacy, media) · CPU/RAM (only
-    // when hot) · audio · network · battery · actions (gear in the corner).
+    // Groups, left to right: short-lived (privacy, media) · CPU, RAM and CPU
+    // temperature · audio · network · battery · actions (gear in the corner).
     "modules-right": ["group/activity", "group/resources", "group/audio", "group/net", "battery", "group/actions"],
 
     // Workspaces as shapes drawn by style.css (the label is empty): hollow
@@ -34,7 +34,7 @@
     },
     "group/resources": {
         "orientation": "inherit",
-        "modules": ["cpu", "memory"]
+        "modules": ["cpu", "memory", "temperature"]
     },
     "group/audio": {
         "orientation": "inherit",
@@ -72,25 +72,36 @@
         ]
     },
 
-    // CPU / RAM: hidden at normal load; shown (bright and bold) above the
-    // warning level, underlined when critical. Reading /proc every few
-    // seconds costs microseconds; no extra process.
+    // CPU / RAM / CPU temperature: always shown; bright and bold above the
+    // warning level, underlined when critical. Reading /proc and /sys every
+    // few seconds costs microseconds; no extra process.
     "cpu": {
         "interval": 5,
-        "format": "",
-        "format-warning": "󰻠 {usage}%",
-        "format-critical": "󰻠 {usage}%",
+        "format": "󰻠 {usage}%",
         "states": { "warning": 85, "critical": 95 },
         "tooltip-format": "CPU {usage}% · load {load} · click: system monitor",
         "on-click": "$HOME/.local/bin/yonko-monitor"
     },
     "memory": {
         "interval": 15,
-        "format": "",
-        "format-warning": "󰍛 {percentage}%",
-        "format-critical": "󰍛 {percentage}%",
+        "format": "󰍛 {percentage}%",
         "states": { "warning": 80, "critical": 92 },
         "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB · swap {swapUsed:0.1f} GiB · click: system monitor",
+        "on-click": "$HOME/.local/bin/yonko-monitor"
+    },
+    // The CPU package sensor: Intel (coretemp) or AMD (k10temp), whichever
+    // exists; these paths stay the same across reboots, unlike hwmonN.
+    "temperature": {
+        "interval": 10,
+        "hwmon-path-abs": [
+            "/sys/devices/platform/coretemp.0/hwmon",
+            "/sys/devices/pci0000:00/0000:00:18.3/hwmon"
+        ],
+        "input-filename": "temp1_input",
+        "format": "󰔏 {temperatureC}°",
+        "warning-threshold": 80,
+        "critical-threshold": 90,
+        "tooltip-format": "CPU {temperatureC}°C · click: system monitor",
         "on-click": "$HOME/.local/bin/yonko-monitor"
     },
 

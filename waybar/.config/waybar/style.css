@@ -54,6 +54,7 @@ window#waybar {
 #custom-clipboard,
 #cpu,
 #memory,
+#temperature,
 #custom-settings,
 #clock {
     background: transparent;
@@ -94,6 +95,7 @@ window#waybar {
 #custom-clipboard:hover,
 #cpu:hover,
 #memory:hover,
+#temperature:hover,
 #custom-settings:hover {
     color: @text;
     background-color: @bar_border;
@@ -204,7 +206,8 @@ window#waybar {
 #custom-internet.unknown,
 #battery.discharging.warning,
 #cpu.warning,
-#memory.warning {
+#memory.warning,
+#temperature.warning {
     color: @text;
     font-weight: bold;
 }
@@ -215,7 +218,8 @@ window#waybar {
 #custom-internet.offline,
 #battery.discharging.critical,
 #cpu.critical,
-#memory.critical {
+#memory.critical,
+#temperature.critical {
     color: @red;
     font-weight: bold;
     background-image: linear-gradient(@red, @red);
